@@ -1,1 +1,9 @@
-{"type":"module","private":true}
+{
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  },
+  "version": "4.0.0",
+  "name": "block-story-studio"
+}
