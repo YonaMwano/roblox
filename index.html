@@ -482,6 +482,19 @@ button, .btn {
 .text-dim { color: var(--text-dim); }
 .text-sm { font-size: 0.85rem; }
 .flex { display: flex; gap: 10px; align-items: center; }
+.error-box {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.error-box.hidden { display: none !important; }
+
 .badge {
   display: inline-block;
   padding: 3px 8px;
@@ -552,14 +565,11 @@ button, .btn {
             <label for="mins">Target length (minutes)</label>
             <input type="number" id="mins" min="0.5" max="10" step="0.5" value="2">
           </div>
-          <div>
-            <label for="pw">App password <span class="text-dim">(if set)</span></label>
-            <input type="password" id="pw" placeholder="Optional" autocomplete="current-password">
-          </div>
         </div>
         <div class="actions">
-          <button class="btn-primary" id="bIdeas">✨ Suggest 10 ideas</button>
+          <button class="btn-primary" id="bIdeas" type="button">✨ Suggest 10 ideas</button>
         </div>
+        <div id="errorBox" class="error-box hidden" role="alert"></div>
       </div>
 
       <div id="ideas" class="ideas-grid"></div>
@@ -758,63 +768,97 @@ $('back3').onclick = () => goTo(3);
 $('back4').onclick = () => goTo(4);
 
 // ─── AI client ─────────────────────────────────────────────
+function showError(msg) {
+  const box = $('errorBox');
+  if (box) {
+    box.textContent = msg;
+    box.classList.remove('hidden');
+  }
+  say(msg, 'error');
+  console.error(msg);
+}
+
+function clearError() {
+  const box = $('errorBox');
+  if (box) {
+    box.textContent = '';
+    box.classList.add('hidden');
+  }
+}
+
 async function ai(task, input) {
-  for (let n = 0; n < 8; n++) {
+  clearError();
+  for (let n = 0; n < 6; n++) {
     let r;
     try {
       r = await fetch('/api/ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ task, input, password: $('pw').value || '' })
+        body: JSON.stringify({ task, input })
       });
     } catch (networkErr) {
-      throw Error('Network error — are you running via vercel dev / a deployed URL? Opening the HTML file directly will not work. (' + (networkErr.message || 'fetch failed') + ')');
+      const msg = 'Network error. You must open the deployed Vercel URL or run "vercel dev" — opening the HTML file directly will not work.\n\n' + (networkErr.message || 'fetch failed');
+      showError(msg);
+      throw Error(msg);
     }
 
     let d;
     try {
       d = await r.json();
     } catch {
-      throw Error('Server returned non-JSON (status ' + r.status + '). Check that /api/ai is deployed correctly.');
+      const msg = 'Server returned non-JSON (HTTP ' + r.status + '). Check that api/ai.js is deployed and GROQ_API_KEY is set in Vercel Environment Variables.';
+      showError(msg);
+      throw Error(msg);
     }
 
     if (r.ok) return d;
 
-    // Rate limit → wait and retry
-    if (r.status === 429 && n < 7) {
+    if (r.status === 429 && n < 5) {
       const wait = d.wait || 30;
-      say(`Rate limited by Groq. Waiting ${wait}s… (${n + 1}/8)`, 'working');
+      say(`Rate limited by Groq. Waiting ${wait}s… (${n + 1}/6)`, 'working');
       await sleep(wait);
       continue;
     }
 
-    // Surface the real error from the API
-    throw Error(d.error || ('Request failed with status ' + r.status));
+    const msg = d.error || ('Request failed (HTTP ' + r.status + ')');
+    showError(msg);
+    throw Error(msg);
   }
-  throw Error('Too many rate-limit retries. Try again in a minute.');
+  const msg = 'Too many rate-limit retries. Wait a minute and try again.';
+  showError(msg);
+  throw Error(msg);
 }
 
 function run(id, label, fn) {
   const btn = $(id);
-  if (!btn) return;
-  btn.onclick = async () => {
+  if (!btn) {
+    console.error('Button not found:', id);
+    return;
+  }
+  btn.addEventListener('click', async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (btn.disabled) return;
     btn.disabled = true;
+    clearError();
     say(label, 'working');
     setProgress(10);
     try {
       await fn();
-      // success message is often set inside fn; only set generic if still "working"
       if ($('statusBar').classList.contains('working')) {
         say('Done.', 'success');
       }
       setProgress(100);
-    } catch (e) {
-      console.error(e);
-      say(e.message || String(e), 'error');
+    } catch (err) {
+      // showError already called inside ai() for most cases
+      if (!$('errorBox') || $('errorBox').classList.contains('hidden')) {
+        showError(err.message || String(err));
+      }
       setProgress(0);
+    } finally {
+      btn.disabled = false;
     }
-    btn.disabled = false;
-  };
+  });
 }
 
 // ─── Word count ────────────────────────────────────────────
@@ -826,28 +870,29 @@ $('script').addEventListener('input', () => {
 // ─── Step 1: Ideas ─────────────────────────────────────────
 run('bIdeas', 'Thinking of creative ideas…', async () => {
   const topic = ($('topic').value || '').trim() || 'anything fun for kids';
-  setProgress(30);
+  setProgress(40);
   const d = await ai('ideas', topic);
-  setProgress(80);
+  setProgress(85);
 
   if (!d || !Array.isArray(d.ideas) || d.ideas.length === 0) {
     throw Error('AI returned no ideas. Try a different topic or try again.');
   }
 
-  $('ideas').replaceChildren(...d.ideas.map((idea, n) => {
+  const grid = $('ideas');
+  grid.replaceChildren(...d.ideas.map((idea, n) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'idea-card';
     const title = idea.title || ('Idea ' + (n + 1));
     const premise = idea.premise || '';
     b.innerHTML = `<strong>${n + 1}. ${title}</strong><span>${premise}</span>`;
-    b.onclick = () => {
+    b.addEventListener('click', () => {
       document.querySelectorAll('.idea-card').forEach(c => c.classList.remove('selected'));
       b.classList.add('selected');
       $('topic').value = premise ? `${title}: ${premise}` : title;
       $('ideaNext').style.display = 'flex';
       say('Idea selected. Continue to write the script.', 'success');
-    };
+    });
     return b;
   }));
   $('ideaNext').style.display = 'none';

@@ -32,7 +32,6 @@ Strict rules:
 };
 
 export default async function handler(req, res) {
-  // CORS – helps local testing and preview URLs
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -45,21 +44,13 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'POST only' });
   }
 
-  // Body can already be parsed by Vercel, or arrive as a string
   let body = req.body;
   if (typeof body === 'string') {
     try { body = JSON.parse(body); } catch { body = {}; }
   }
   body = body || {};
 
-  const { task, input, password } = body;
-
-  // Password gate
-  if (process.env.APP_PASSWORD) {
-    if (!password || password !== process.env.APP_PASSWORD) {
-      return res.status(401).json({ error: 'Wrong password. Enter the app password in the Idea step.' });
-    }
-  }
+  const { task, input } = body;
 
   if (!P[task]) {
     return res.status(400).json({ error: `Unknown task: ${task}. Valid: ideas, script, bible, shots` });
@@ -74,7 +65,7 @@ export default async function handler(req, res) {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey || apiKey.includes('your_groq') || apiKey.length < 20) {
     return res.status(500).json({
-      error: 'GROQ_API_KEY is missing or invalid. Set it in Vercel → Settings → Environment Variables, then redeploy.'
+      error: 'GROQ_API_KEY is missing or invalid.\n\nGo to Vercel → your project → Settings → Environment Variables\nAdd GROQ_API_KEY with your key from console.groq.com\nThen Redeploy.'
     });
   }
 
@@ -95,7 +86,7 @@ export default async function handler(req, res) {
         ],
         response_format: { type: 'json_object' },
         temperature: 0.85,
-        max_tokens: 4500
+        max_tokens: 4000
       })
     });
 
@@ -117,8 +108,7 @@ export default async function handler(req, res) {
       return res.status(200).json(parsed);
     } catch {
       return res.status(502).json({
-        error: 'The model returned incomplete JSON. Please try again.',
-        raw: content.slice(0, 200)
+        error: 'The model returned incomplete JSON. Please try again.'
       });
     }
   } catch (err) {
