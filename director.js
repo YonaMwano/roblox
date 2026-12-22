@@ -28,6 +28,12 @@ export function enforceShotGrammar(shots) {
       repairs.push(`Scene ${i + 1}: new place (${shot.set}) -> wide establishing shot.`);
       shot.cam = 'wide';
     }
+    shot.variation = i % 4; // dressing/colour variant so repeats differ
+    if (i >= 3 && shots.slice(i - 3, i).every(p => p.set === shot.set) && shot.cam === shots[i - 1].cam) {
+      const next = cycle[(cycle.indexOf(shot.cam) + 1) % cycle.length];
+      repairs.push(`Scene ${i + 1}: fourth "${shot.set}" background in a row -> camera "${next}" for variation.`);
+      shot.cam = next;
+    }
     if (i >= 2 && shot.cam === shots[i - 1].cam && shot.cam === shots[i - 2].cam) {
       const next = cycle[(cycle.indexOf(shot.cam) + 1) % cycle.length];
       repairs.push(`Scene ${i + 1}: third "${shot.cam}" in a row -> "${next}".`);
@@ -68,7 +74,7 @@ export function expandClauseShots(timed, maxShots = 180) {
       const shot = { ...entry.shot, line: clause.toLowerCase() };
       if (ci > 0) {
         shot.cam = closer[entry.shot.cam] || 'close';
-        shot.transition = 'cut';
+        shot.transition = 'cut'; shot.variation = ((entry.shot.variation || 0) + ci) % 4;
         shot.actors = (entry.shot.actors || []).map(a => ({ ...a, act: a.act2 || a.act }));
       }
       out.push({ line: clause, fullLine: entry.line, start, end, words, shot });
@@ -83,10 +89,32 @@ export function expandClauseShots(timed, maxShots = 180) {
 export function frameSubjects(subjects, aspect, fovDeg = 45) {
   const xs = subjects.map(s => s.x), ys = subjects.map(s => s.y ?? 3);
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-  const width = Math.max(3, Math.max(...xs) - Math.min(...xs) + 3);
+  // subject half-widths (actors ~1.7 with arms out, props vary) + margin
+  const left = Math.min(...subjects.map(s2 => s2.x - (s2.halfWidth ?? 1.7)));
+  const right = Math.max(...subjects.map(s2 => s2.x + (s2.halfWidth ?? 1.7)));
+  const width = Math.max(4.2, right - left);
   const halfFovH = Math.atan(Math.tan(fovDeg * Math.PI / 360) * aspect);
-  const distance = Math.max(9, Math.min(34, (width / 2) / Math.tan(halfFovH) * 1.25));
-  return { lookX: cx, lookY: Math.max(...ys) - 0.9, distance };
+  const fitW = (width / 2) / Math.tan(halfFovH) * 1.12;
+  // vertical fit: a 5-tall person + headroom must fit the frame height
+  const fitH = 3.4 / Math.tan(fovDeg * Math.PI / 360);
+  const distance = Math.max(10.5, Math.min(36, Math.max(fitW, fitH)));
+  return { lookX: cx, lookY: Math.max(2.4, Math.min(3.1, Math.max(...ys) - 0.9)), distance };
+}
+
+// Full camera solve for every cam type (v4.1): fits actors + key prop with
+// margins, front-hemisphere angles only (faces stay visible), close-ups
+// keep a minimum distance so head/arms are never cropped.
+export function frameCamera(subjects, aspect, cam = 'wide', k = 0) {
+  const framed = frameSubjects(subjects, aspect, cam === 'close' ? 38 : 45);
+  const angles = { wide: 0, close: 0.16, follow: -0.34, top: 0.1 };
+  let angle = angles[cam] ?? 0;
+  if (cam === 'orbit') angle = -0.55 + 1.1 * (k * k * (3 - 2 * k)); // front sweep
+  const distScale = { wide: 1, close: 0.78, follow: 0.92, orbit: 0.95, top: 1.05 }[cam] ?? 1;
+  const minDistance = cam === 'close' ? 11 : 10.5;
+  const distance = Math.max(minDistance, framed.distance * distScale);
+  const height = cam === 'top' ? framed.lookY + distance * 0.85
+    : framed.lookY + distance * (cam === 'wide' ? 0.17 : 0.11);
+  return { lookX: framed.lookX, lookY: framed.lookY, distance, angle, height };
 }
 
 // Distance-based gait: phase advances with metres travelled, so feet
@@ -118,6 +146,16 @@ export function checkScript(lines, { targetWords = 255, tolerance = 0.15 } = {})
   const first = new Set(lines[0].toLowerCase().replace(/[^a-z ]/g, '').split(/\s+/).filter(w => w.length > 3));
   const last = lines.at(-1).toLowerCase();
   if (![...first].some(w => last.includes(w))) warnings.push('Last line does not echo the opening rule — add a callback.');
+  const text = lines.join(' ').toLowerCase();
+  const firstHalf = lines.slice(0, Math.ceil(lines.length / 2)).join(' ').toLowerCase();
+  if (!/\bbut (my|i)\b|\bi (can't|cannot|always|never|hate|forget)\b|\bmy (problem|flaw|secret)\b/.test(firstHalf)) {
+    warnings.push('No narrator flaw planted in the first half ("But my...") — the ending needs it.');
+  }
+  const lastThird = lines.slice(Math.floor(lines.length * 2 / 3)).join(' ').toLowerCase();
+  if (!/\b(saved|finally|so now|that's why|learned|worked|free|home)\b/.test(lastThird)) {
+    warnings.push('No payoff in the last third — the flaw should save the day at the end.');
+  }
+  if (words < targetWords * 0.6) warnings.push('Script looks like setup only (under 60% of target length) — add rising action and payoff.');
   const longLines = lines.filter(l => l.split(/\s+/).length > 18).length;
   if (longLines) warnings.push(`${longLines} line(s) over 18 words; shorter lines cut faster.`);
   return { words, warnings };

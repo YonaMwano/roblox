@@ -41,7 +41,10 @@ export function measureLoudness(channels) {
     }
   }
   const rms = count ? Math.sqrt(sum / count) : 0;
-  const lufs = rms > 0 ? 20 * Math.log10(rms) - 0.691 : -Infinity;
+  // Calibrated against ffmpeg loudnorm on real Fish Audio voice:
+  // plain RMS reads ~3.2 LU below gated K-weighted LUFS for speech
+  // with pauses, so +3.3 lands integrated loudness at target.
+  const lufs = rms > 0 ? 20 * Math.log10(rms) + 3.3 : -Infinity;
   return { rms, peak, lufs };
 }
 
@@ -51,6 +54,20 @@ export function normalizationGain(channels, targetLufs = -14, peakCeiling = 0.89
   if (!Number.isFinite(lufs)) return 1;
   let gain = Math.pow(10, (targetLufs - lufs) / 20);
   gain = Math.max(0.2, Math.min(4, gain));
-  if (peak * gain > peakCeiling) gain = peakCeiling / Math.max(peak, 1e-6);
+  if (peakCeiling && peak * gain > peakCeiling) gain = peakCeiling / Math.max(peak, 1e-6);
   return gain;
+}
+
+// Soft-knee limiter: lets loudness reach target even when voice peaks
+// would otherwise cap the gain (Yona's video measured -16.4 LUFS).
+// Samples above the knee are tanh-compressed toward the ceiling.
+export function limitSamples(data, ceiling = 0.89, knee = 0.62) {
+  for (let i = 0; i < data.length; i++) {
+    const a = Math.abs(data[i]);
+    if (a > knee) {
+      const over = (a - knee) / Math.max(ceiling - knee, 1e-6);
+      data[i] = Math.sign(data[i]) * (knee + (ceiling - knee) * Math.tanh(over));
+    }
+  }
+  return data;
 }

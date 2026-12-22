@@ -1,3 +1,4 @@
+import {captionGroup} from './story-props.js';
 export function easeInOutCubic(value) {
   const clamped = Math.max(0, Math.min(1, value));
   return clamped < 0.5
@@ -21,13 +22,8 @@ export function getCaptionState(line, progress) {
     activeWord++;
   }
 
-  const groupStart = Math.floor(activeWord / 3) * 3;
-  return {
-    words,
-    activeWord,
-    groupStart,
-    group: words.slice(groupStart, groupStart + 3)
-  };
+  const { groupStart, group } = captionGroup(words, activeWord);
+  return { words, activeWord, groupStart, group };
 }
 
 export function getCameraShake(line, elapsed, progress, reduceMotion) {

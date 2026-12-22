@@ -1,13 +1,15 @@
 // Schema validation + safe auto-repair for AI-generated bible/shots,
 // plus data-level pre-render QA. Pure functions, node-testable.
 
+import {PROP_BUILDERS, requiredBuilders, requiredSet, separateActors, propOccludesActor} from './story-props.js';
+
 export const ENUMS = {
-  set: ['town', 'forest', 'desert', 'snow', 'beach', 'city', 'room', 'space', 'volcano'],
-  time: ['day', 'dusk', 'night'],
+  set: ['town', 'market', 'forest', 'desert', 'snow', 'beach', 'city', 'room', 'space', 'volcano'],
+  time: ['day', 'dusk', 'night', 'sunrise'],
   weather: ['clear', 'rain', 'snow'],
   cam: ['wide', 'close', 'orbit', 'follow', 'top'],
   transition: ['cut', 'fade', 'zoom'],
-  effect: ['none', 'dust', 'sparkles', 'speedlines', 'confetti', 'flash'],
+  effect: ['none', 'dust', 'sparkles', 'speedlines', 'confetti', 'flash', 'vanish'],
   act: ['idle', 'talk', 'walk', 'run', 'jump', 'wave', 'cheer', 'sit', 'point', 'fall',
     'dance', 'cry', 'laugh', 'think', 'surprised', 'scared', 'clap', 'nod', 'shake',
     'push', 'hug', 'kneel', 'sleep', 'fly'],
@@ -62,10 +64,21 @@ export function validateBible(input) {
     numField(c, 'scale', 0.4, 2.5, 1, `cast ${name}`, repairs);
   }
   if (!bible.props || typeof bible.props !== 'object') bible.props = {};
-  const propNames = Object.keys(bible.props).slice(0, 8);
-  if (Object.keys(bible.props).length > 8) repairs.push('Props trimmed to 8.');
+  const propNames = Object.keys(bible.props).slice(0, 12);
+  if (Object.keys(bible.props).length > 12) repairs.push('Props trimmed to 12.');
   bible.props = Object.fromEntries(propNames.map(name => [name, bible.props[name]]));
   for (const [name, blocks] of Object.entries(bible.props)) {
+    // Named builder props: {builder:'cupcake', color:'#hex'} (v4.1)
+    const builder = typeof blocks === 'string' ? blocks : blocks?.builder;
+    if (builder !== undefined) {
+      if (PROP_BUILDERS.includes(builder)) {
+        bible.props[name] = { builder, color: HEX.test(blocks?.color || '') ? blocks.color : undefined };
+      } else {
+        repairs.push(`prop ${name}: unknown builder "${builder}" -> single box`);
+        bible.props[name] = [['box', 0, 0.5, 0, 1, 1, 1, '#888888']];
+      }
+      continue;
+    }
     if (!Array.isArray(blocks) || !blocks.length) {
       repairs.push(`prop ${name}: no blocks -> single box`);
       bible.props[name] = [['box', 0, 0.5, 0, 1, 1, 1, '#888888']];
@@ -87,7 +100,7 @@ export function validateBible(input) {
   return { bible, errors, repairs };
 }
 
-export function validateShots(bible, input, lineCount) {
+export function validateShots(bible, input, lineCount, lines = []) {
   const errors = [], warnings = [], repairs = [];
   const castIds = new Set(Object.keys(bible.cast || {}));
   const propIds = new Set(Object.keys(bible.props || {}));
@@ -143,13 +156,49 @@ export function validateShots(bible, input, lineCount) {
         repairs.push(`${where} prop ${p.id}: invalid move removed`); delete p.move;
       }
     });
+    // --- v4.1 story repairs: show what the line says ---
+    const line = lines[i] || '';
+    const wantSet = requiredSet(line);
+    if (wantSet && s.set !== wantSet) {
+      repairs.push(`${where}: line mentions ${wantSet} -> set "${s.set}" changed to "${wantSet}".`);
+      s.set = wantSet;
+    }
+    if (/\bsunrise|sun comes up|dawn\b/i.test(line) && s.time === 'night') {
+      repairs.push(`${where}: sunrise in line -> time "sunrise".`); s.time = 'sunrise';
+    }
+    if (/\bvanish|disappear\w*\b/i.test(line) && s.effect === 'none') {
+      repairs.push(`${where}: vanishing in line -> "vanish" effect.`); s.effect = 'vanish';
+    }
+    for (const builder of requiredBuilders(line)) {
+      const present = s.props.some(p => bible.props[p.id]?.builder === builder || p.id.toLowerCase().includes(builder));
+      if (present) continue;
+      let id = Object.keys(bible.props).find(k => bible.props[k]?.builder === builder);
+      if (!id) { id = builder; bible.props[id] = { builder }; repairs.push(`${where}: created "${builder}" prop (named in line).`); }
+      // place beside the first actor, never in front of a body
+      const ax = s.actors[0]?.x ?? 0;
+      s.props.push({ id, x: ax <= 0 ? 3.4 : -3.4, z: -1.6, scale: 1 });
+      repairs.push(`${where}: "${builder}" named in line -> added to shot.`);
+    }
+    // character separation + prop occlusion
+    const before = s.actors.map(a => a.x).join(',');
+    separateActors(s.actors);
+    if (s.actors.map(a => a.x).join(',') !== before) repairs.push(`${where}: actors spaced apart so they do not overlap.`);
+    for (const p of s.props) {
+      const hit = propOccludesActor(p, s.actors);
+      if (hit) {
+        const candidates = [hit.x + 3.6, hit.x - 3.6, 5.5, -5.5, 0];
+        p.z = Math.min(p.z, Math.min(...s.actors.map(a => a.z ?? 0)) - 1.8);
+        p.x = candidates.find(cx => !propOccludesActor({ ...p, x: cx }, s.actors)) ?? 5.5;
+        repairs.push(`${where}: prop "${p.id}" was covering ${hit.id} -> moved beside/behind.`);
+      }
+    }
     shots.push(s);
   }
   return { shots, errors, warnings, repairs };
 }
 
 // Data-level QA over timed scenes. Returns human-readable warnings.
-export function qaScenes(timed, duration) {
+export function qaScenes(timed, duration, bible = null) {
   const warnings = [];
   if (!timed.length) return ['No scenes to check.'];
   const cams = new Set(timed.map(t => t.shot.cam));
@@ -163,6 +212,7 @@ export function qaScenes(timed, duration) {
     // sentence counts as named (avoids false warnings on clause cuts).
     const lineWords = new Set(String(t.fullLine || t.line).toLowerCase().replace(/[^a-z0-9 ]/g, '').split(/\s+/));
     for (const p of t.shot.props || []) {
+      if (bible?.props?.[p.id]?.builder) continue; // named set dressing is fine
       const propWords = String(p.id).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 2);
       if (propWords.length && !propWords.some(w => lineWords.has(w))) {
         warnings.push(`Scene ${i + 1}: prop "${p.id}" is on screen but not named in the line.`);
@@ -172,8 +222,29 @@ export function qaScenes(timed, duration) {
       warnings.push(`Scene ${i + 1}: new place (${t.shot.set}) with a very short shot — viewers may not register it.`);
     }
   });
+  // same-background runs and named things (v4.1)
+  let runLen = 1;
+  timed.forEach((t, i) => {
+    const line = t.fullLine || t.line;
+    for (const builder of requiredBuilders(line)) {
+      const present = (t.shot.props || []).some(p => p.id.toLowerCase().includes(builder)) || t.shot.set === 'market' && builder === 'stall';
+      if (!present) warnings.push(`Scene ${i + 1}: "${builder}" is named but not in the shot.`);
+    }
+    const wantSet = requiredSet(line);
+    if (wantSet && t.shot.set !== wantSet) warnings.push(`Scene ${i + 1}: line is set in the ${wantSet} but the shot uses "${t.shot.set}".`);
+    for (const p of t.shot.props || []) {
+      if (propOccludesActor(p, t.shot.actors)) warnings.push(`Scene ${i + 1}: prop "${p.id}" may cover an actor.`);
+    }
+    if (i) {
+      const prev = timed[i - 1].shot;
+      const sameBg = t.shot.set === prev.set && t.shot.cam === prev.cam &&
+        JSON.stringify((t.shot.props || []).map(p => p.id)) === JSON.stringify((prev.props || []).map(p => p.id));
+      runLen = sameBg ? runLen + 1 : 1;
+      if (runLen === 4) warnings.push(`Scenes ${i - 2}-${i + 1}: same background/camera/props for 4 shots — vary the shot.`);
+    }
+  });
   const pace = timed.length / Math.max(duration, 1) * 60;
   if (pace < 20) warnings.push(`Pace is ${pace.toFixed(0)} shots/minute. Professional Shorts usually cut 30–60 times a minute.`);
-  warnings.push('Captions sit at 76% height — check they clear the platform UI (title/buttons) on a phone.');
+  warnings.push('Captions sit at 68% height (inside the platform safe zone).');
   return warnings;
 }

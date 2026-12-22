@@ -1,5 +1,30 @@
 # Changelog
 
+## 4.1.0 — 2026-12-22
+Fixes from Yona's generated Midnight Market video (market never appeared,
+cone cupcakes, red slab covering narrator, backs of heads, dark flat night):
+- Story shown: new `market` set (striped stalls, crates, string lights,
+  clock tower showing 3:00, MIDNIGHT MARKET sign, warm practicals),
+  `sunrise` time + `vanish` effect; readable named prop builders
+  (cupcake/candle/clock/bed/book/stall/lantern/duck/ladder/door/tree/
+  sandwich/cake) with emissive glow; AI prompts use them.
+- Validation/QA: lines naming a thing/place auto-repair the shot
+  (market line -> market set, named prop added beside actors, sunrise/
+  vanish detected); actor separation (no merging), prop-occlusion repair;
+  same-background run warnings.
+- Framing: camera solver fits actors + key props on every camera,
+  front-hemisphere orbit, close-up minimum distance (no cropped heads/
+  arms), front-biased actor yaw, subjects fill frame (less empty pavement).
+- Look: brighter night (moon rim, face fill, practicals, exposure),
+  varied houses/prism roofs/framed windows, signs fully in frame,
+  finer ground texture, layered trees, badge icons, ball mouths,
+  glasses frames (eyes visible).
+- Directing: background variation per shot, script flaw/payoff/setup-only
+  guardrails, captions raised to 68% safe zone, no orphan caption words.
+- Audio: loudness calibration corrected and real-time path now also
+  normalises to -14 LUFS / -1 dB peak (was -16.4 in Yona's video).
+- 33 node tests (10 new in test/v41.test.js).
+
 ## 4.0.1 — 2026-12-22
 Fixes from a real end-to-end sample render (headless Chrome, offline MP4):
 - three.js 0.170.0 is now self-hosted in `vendor/` — the app previously

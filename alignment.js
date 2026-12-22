@@ -1,6 +1,8 @@
 // Real word-timing support: parse forced-alignment output and derive
 // scene boundaries + caption state from it. Pure functions, node-testable.
 //
+import {captionGroup} from './story-props.js';
+//
 // Accepted inputs:
 //  1. ElevenLabs forced alignment: { words: [{ text, start, end, type }] }
 //     (also nested under .alignment), spacing entries are dropped.
@@ -82,8 +84,8 @@ export function captionStateAtTime(lineWords, time) {
   for (let i = 0; i < lineWords.length; i++) {
     if (time < lineWords[i].end) { activeWord = i; break; }
   }
-  const groupStart = Math.floor(activeWord / 3) * 3;
-  return { words, activeWord, groupStart, group: words.slice(groupStart, groupStart + 3) };
+  const { groupStart, group } = captionGroup(words, activeWord);
+  return { words, activeWord, groupStart, group };
 }
 
 // ElevenLabs with-timestamps returns character alignment; fold into words.
