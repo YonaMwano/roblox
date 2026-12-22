@@ -33,6 +33,11 @@
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+html, body {
+  width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   font-family: var(--font);
   background: var(--bg);
@@ -45,13 +50,15 @@ body {
 /* Layout */
 .app {
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 260px minmax(0, 1fr);
   min-height: 100vh;
+  width: 100%;
+  overflow-x: hidden;
 }
 
 @media (max-width: 900px) {
   .app { grid-template-columns: 1fr; }
-  .sidebar { display: none; }
+  .sidebar { display: none !important; }
   .mobile-steps { display: flex !important; }
 }
 
@@ -139,12 +146,14 @@ body {
 
 /* Main */
 .main {
-  padding: 32px 40px 100px;
-  max-width: 920px;
+  padding: 28px 32px 110px;
+  max-width: 960px;
+  width: 100%;
+  min-width: 0; /* critical: allow grid child to shrink */
 }
 
-@media (max-width: 600px) {
-  .main { padding: 20px 16px 100px; }
+@media (max-width: 700px) {
+  .main { padding: 16px 14px 110px; }
 }
 
 .mobile-steps {
@@ -248,7 +257,7 @@ textarea {
   align-items: flex-end;
 }
 
-.row > * { flex: 1; min-width: 140px; }
+.row > * { flex: 1 1 140px; min-width: 0; max-width: 100%; }
 
 /* Buttons */
 button, .btn {
@@ -299,26 +308,36 @@ button, .btn {
   gap: 10px;
   flex-wrap: wrap;
   margin-top: 18px;
+  width: 100%;
+}
+
+.actions button, .actions .btn, .actions a {
+  max-width: 100%;
 }
 
 /* Ideas grid */
 .ideas-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
   gap: 12px;
   margin-top: 16px;
+  width: 100%;
 }
 
 .idea-card {
   background: var(--bg2);
   border: 2px solid var(--border);
   border-radius: var(--radius);
-  padding: 16px;
+  padding: 14px 16px;
   text-align: left;
   cursor: pointer;
   transition: all 0.15s;
   color: var(--text);
   font: inherit;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .idea-card:hover { border-color: var(--border-hover); background: var(--surface); }
@@ -331,12 +350,14 @@ button, .btn {
   display: block;
   font-size: 0.95rem;
   margin-bottom: 6px;
+  line-height: 1.3;
 }
 
 .idea-card span {
+  display: block;
   font-size: 0.84rem;
   color: var(--text-dim);
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 /* File drop */
@@ -361,9 +382,10 @@ button, .btn {
 /* Character preview */
 .char-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 120px), 1fr));
   gap: 12px;
   margin-top: 12px;
+  width: 100%;
 }
 
 .char-card {
@@ -401,6 +423,8 @@ button, .btn {
   border-radius: var(--radius);
   background: #000;
   max-width: 100%;
+  width: auto;
+  height: auto;
   box-shadow: var(--shadow);
   border: 1px solid var(--border);
 }
@@ -413,12 +437,13 @@ button, .btn {
   right: 0;
   background: var(--bg2);
   border-top: 1px solid var(--border);
-  padding: 12px 24px;
+  padding: 10px 16px;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   z-index: 100;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
+  max-width: 100%;
 }
 
 .status-bar .dot {
@@ -574,8 +599,8 @@ button, .btn {
 
       <div id="ideas" class="ideas-grid"></div>
 
-      <div class="actions" id="ideaNext" style="display:none">
-        <button class="btn-primary btn-lg" id="goScript">Continue to Script →</button>
+      <div class="actions" id="ideaNext" style="display:none;margin-top:20px">
+        <button class="btn-primary btn-lg" id="goScript" type="button">Continue to Script →</button>
       </div>
     </section>
 
@@ -897,6 +922,11 @@ run('bIdeas', 'Thinking of creative ideas…', async () => {
   }));
   $('ideaNext').style.display = 'none';
   say(`Got ${d.ideas.length} ideas. Pick one to continue.`, 'success');
+  // Scroll ideas into view on smaller screens
+  requestAnimationFrame(() => {
+    const grid = $('ideas');
+    if (grid) grid.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
 });
 
 // ─── Step 2: Script ────────────────────────────────────────
