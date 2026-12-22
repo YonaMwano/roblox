@@ -5,6 +5,14 @@ input,textarea,button{font:inherit;padding:10px;border-radius:6px;border:1px sol
 button{background:#1d6fd1;color:#fff;cursor:pointer}canvas,video{width:min(100%,360px);justify-self:center}#ideas{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}#ideas button{text-align:left;background:Canvas;color:CanvasText;border:2px solid #8886;border-radius:12px;padding:14px}#ideas button:hover,#ideas button[aria-pressed=true]{border-color:#1d6fd1;background:#1d6fd122}
 section{display:grid;gap:10px}[hidden]{display:none!important}#steps{display:flex;flex-wrap:wrap;gap:6px}#steps button{background:#8883;color:CanvasText}#steps button[aria-current=step]{background:#1d6fd1;color:#fff}button:disabled{opacity:.45;cursor:default}progress{width:100%}.chip{display:inline-block;border:1px solid #8886;border-left:14px solid;border-radius:8px;padding:6px 10px;margin:3px}
 #status{position:sticky;bottom:0;background:Canvas;padding:8px}
+.render-options,.storyboard{display:grid;gap:8px}
+.storyboard{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.story-card{border:1px solid #8886;border-radius:10px;padding:10px;display:grid;gap:8px}
+.story-card canvas{width:min(100%,180px);height:auto;justify-self:center}
+.story-card p{margin:0}
+.timeline-row{display:grid;grid-template-columns:minmax(160px,1fr) minmax(160px,2fr) auto;align-items:center;gap:8px}
+.timeline-row input{width:100%;padding:0}
+@media(max-width:600px){.timeline-row{grid-template-columns:1fr auto}.timeline-row input{grid-column:1/-1;grid-row:2}}
 </style>
 <h1>Block Story Studio</h1>
 <nav id="steps"></nav>
@@ -13,14 +21,15 @@ section{display:grid;gap:10px}[hidden]{display:none!important}#steps{display:fle
 <section><h2>Pick an idea</h2><p>Type a theme, get 10 ideas, then tap one.</p><input id="topic" placeholder="A dragon who is scared of fire"><label>Video length in minutes <input id="mins" type="number" min="0.5" step="0.5" value="2"></label><button id="bIdeas">Suggest 10 ideas</button><div id="ideas"></div></section>
 <section><h2>Write the script</h2><p>Generate it, then edit any line you like.</p><button id="bScript">Write script</button><textarea id="script" placeholder="Your script appears here."></textarea></section>
 <section><h2>Add the voice</h2><p>Copy the script into ElevenLabs, download the audio and upload it here. For several files, name them 01, 02, 03.</p><button id="bCopy">Copy script</button><label>Voice audio <input id="audio" type="file" accept="audio/*" multiple></label><label>Music (optional) <input id="music" type="file" accept="audio/*"></label></section>
-<section><h2>Build the scenes</h2><p>The AI designs the cast and props and stages every line.</p><button id="bBuild">Build scenes</button><div id="cast"></div></section>
-<section><h2>Render</h2><p>Keep this tab visible. It takes as long as the audio.</p><label>Shape <select id="shape"><option value="p">Vertical 1080×1920</option><option value="l">Wide 1920×1080</option><option value="ps">Vertical 720×1280 (smoother)</option></select></label><button id="bPlay" disabled>Render video</button> <button id="bStop" hidden>Cancel</button><canvas id="out" width="720" height="1280"></canvas><a id="dl"></a></section>
+<section><h2>Build the scenes</h2><p>Review the storyboard, choose each camera, and adjust cut points before rendering.</p><button id="bBuild">Build scenes</button><div id="cast"></div><div id="storyboard" class="storyboard"></div><div id="timeline"></div></section>
+<section><h2>Render</h2><p>Keep this tab visible while rendering. Scene timing and captions follow your voice track.</p><label>Shape <select id="shape"><option value="p">Vertical 1080×1920</option><option value="l">Wide 1920×1080</option><option value="ps">Vertical 720×1280 (smoother)</option></select></label><div class="render-options"><label>Frame rate <select id="fps"><option value="24">24 fps</option><option value="30" selected>30 fps</option></select></label><label>Video quality <select id="quality"><option value="standard">Standard</option><option value="high">High</option><option value="compact">Compact</option></select></label><label>Music level <input id="musicLevel" type="range" min="0" max="50" value="12"><span id="musicValue">12%</span></label><label><input id="sfxEnabled" type="checkbox" checked> Include story sound effects</label><label><input id="reduceMotion" type="checkbox"> Reduce camera shake and flashes</label></div><button id="bPlay" disabled>Render video</button> <button id="bStop" hidden>Cancel</button><canvas id="out" width="720" height="1280"></canvas><a id="dl"></a></section>
 <div><button id="bBack">Back</button> <button id="bNext">Next</button></div>
 <div id="status" role="status"><progress id="bar" max="1" value="0" hidden></progress><div id="msg"></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {estimateBoundaries, formatTimestamp, splitSentences} from './video-timing.js';
 const $=id=>document.getElementById(id), say=t=>$('msg').textContent=t, sleep=s=>new Promise(r=>setTimeout(r,s*1000));
 async function ai(task,input){
   for(let n=0;n<8;n++){
@@ -40,9 +49,66 @@ let ideas=[],saved=null;
 function showIdeas(){$('ideas').replaceChildren(...ideas.map((i,n)=>{const b=document.createElement('button'),h=document.createElement('strong'),p=document.createElement('div'),v=`${i.title}: ${i.premise}`;h.textContent=`${n+1}. ${i.title}`;p.textContent=i.premise;b.append(h,p);b.setAttribute('aria-pressed',String($('topic').value===v));b.onclick=()=>{$('topic').value=v;showIdeas();say('Idea selected. Press Next to write the script.')};return b}))}
 function showCast(bible,n){const chip=(t,c)=>{const e=document.createElement('span');e.className='chip';e.textContent=t;e.style.borderLeftColor=c;return e};
   $('cast').replaceChildren(`${n} scenes staged. Cast and props:`,document.createElement('br'),...Object.entries(bible.cast||{}).map(([k,c])=>chip(k,c.shirt||'#c44')),...Object.entries(bible.props||{}).map(([k,b])=>chip('Prop: '+k,b[0]?.[7]||'#888')))}
-const snapshot=()=>({topic:$('topic').value,mins:$('mins').value,script:$('script').value,shape:$('shape').value,ideas,saved});
+function showStoryboard(timed){
+  const root=$('storyboard'),cameras=['wide','close','orbit','follow','top'];
+  root.replaceChildren(...timed.map((entry,i)=>{
+    const card=document.createElement('article'),title=document.createElement('strong'),line=document.createElement('p'),label=document.createElement('label'),select=document.createElement('select'),preview=document.createElement('canvas'),button=document.createElement('button');
+    card.className='story-card';title.textContent=`Scene ${i+1} · ${entry.shot.set||'town'}`;
+    line.textContent=entry.line;label.textContent='Camera ';preview.width=360;preview.height=640;button.textContent='Preview shot';
+    cameras.forEach(camera=>{const option=document.createElement('option');option.value=camera;option.textContent=camera[0].toUpperCase()+camera.slice(1);select.append(option)});
+    select.value=cameras.includes(entry.shot.cam)?entry.shot.cam:'wide';
+    select.setAttribute('aria-label',`Camera for scene ${i+1}`);
+    select.onchange=()=>{entry.shot.cam=select.value;button.textContent='Preview updated shot';const savedShot=saved?.shots?.find(shot=>shot.i===i);if(savedShot)savedShot.cam=select.value};
+    button.onclick=()=>{
+      const aspect=$('shape').value==='l'?16/9:9/16,width=360,height=Math.round(width/aspect),scene=build(entry.shot,plan.bible),context=preview.getContext('2d');
+      preview.height=height;gl.setSize(width,height,false);cam.aspect=aspect;cam.updateProjectionMatrix();
+      pose(scene,entry.shot,(entry.start+entry.end)/2,.5);gl.render(scene,cam);context.drawImage(gl.domElement,0,0,width,height);releaseScene(scene);button.textContent='Preview again';
+    };
+    label.append(select);card.append(title,line,preview,label,button);return card;
+  }));
+}
+function showTimeline(timed,duration){
+  const root=$('timeline'),rows=[],minScene=Math.min(.25,duration/timed.length);
+  const heading=document.createElement('h3'),note=document.createElement('p');
+  heading.textContent='Adjust scene cuts';note.textContent='Move each cut to match the spoken pause. Scene durations stay in order.';
+  root.replaceChildren(heading,note);
+  timed.forEach((entry,i)=>{
+    const row=document.createElement('div'),label=document.createElement('label'),slider=document.createElement('input'),time=document.createElement('output');
+    row.className='timeline-row';label.textContent=`After scene ${i+1}: ${entry.line}`;
+    if(i<timed.length-1){
+      slider.type='range';slider.step='0.05';slider.setAttribute('aria-label',`End time for scene ${i+1}`);
+      time.textContent=formatTimestamp(entry.end);
+      slider.oninput=()=>{
+        const change=Number(slider.value)-timed[i].end;
+        for(let j=i;j<timed.length-1;j++){
+          const previous=j?timed[j-1].end:0,lower=previous+minScene,upper=duration-minScene*(timed.length-j-1);
+          const target=j===i?Number(slider.value):timed[j].end+change;
+          timed[j].end=Math.max(lower,Math.min(upper,target));
+        }
+        timed.forEach((scene,j)=>{scene.start=j?timed[j-1].end:0;if(j===timed.length-1)scene.end=duration});
+        rows.forEach((controls,j)=>{
+          if(!controls.slider)return;
+          const previous=j?timed[j-1].end:0;
+          controls.slider.min=String(previous+minScene);
+          controls.slider.max=String(duration-minScene*(timed.length-j-1));
+          controls.slider.value=String(timed[j].end);
+          controls.time.textContent=formatTimestamp(timed[j].end);
+        });
+      };
+      row.append(label,slider,time);rows.push({slider,time});
+    }else{label.textContent=`Final scene: ${entry.line}`;row.append(label,document.createTextNode(formatTimestamp(duration)));rows.push({})}
+    root.append(row);
+  });
+  rows.forEach((controls,i)=>{
+    if(!controls.slider)return;
+    controls.slider.min=String((i?timed[i-1].end:0)+minScene);
+    controls.slider.max=String(duration-minScene*(timed.length-i-1));
+    controls.slider.value=String(timed[i].end);
+  });
+}
+const snapshot=()=>({topic:$('topic').value,mins:$('mins').value,script:$('script').value,shape:$('shape').value,fps:$('fps').value,quality:$('quality').value,musicLevel:$('musicLevel').value,sfxEnabled:$('sfxEnabled').checked,reduceMotion:$('reduceMotion').checked,timings:plan?[0,...plan.timed.map(line=>line.end)]:undefined,ideas,saved});
 $('bSave').onclick=()=>{try{localStorage.setItem('bss',JSON.stringify(snapshot()));say('Project saved in this browser. Audio files are not saved.')}catch{say('Could not save. Browser storage is full or blocked.')}};
-$('bLoad').onclick=()=>{try{const d=JSON.parse(localStorage.getItem('bss'));if(!d)return say('No saved project in this browser yet.');for(const k of ['topic','mins','script','shape'])$(k).value=d[k];ideas=d.ideas||[];saved=d.saved;plan=null;$('bPlay').disabled=true;showIdeas();if(saved)showCast(saved.bible,saved.shots.length);say('Loaded. Upload the audio again, then press Build scenes.')}catch{say('The saved project could not be read.')}};
+$('bLoad').onclick=()=>{try{const d=JSON.parse(localStorage.getItem('bss'));if(!d)return say('No saved project in this browser yet.');for(const k of ['topic','mins','script','shape','fps','quality','musicLevel'])if(d[k]!==undefined)$(k).value=d[k];for(const k of ['sfxEnabled','reduceMotion'])if(d[k]!==undefined)$(k).checked=d[k];$('musicValue').textContent=`${$('musicLevel').value}%`;ideas=d.ideas||[];saved=d.saved;if(saved&&Array.isArray(d.timings))saved.boundaries=d.timings;plan=null;$('bPlay').disabled=true;showIdeas();if(saved)showCast(saved.bible,saved.shots.length);say('Loaded. Upload the audio again, then press Build scenes.')}catch{say('The saved project could not be read.')}};
 const explain=m=>/fetch|network/i.test(m)?'Cannot reach the server. Check your connection and that the site is deployed on Vercel.':/api key|401/i.test(m)&&!/password/i.test(m)?'Groq rejected the key. Check GROQ_API_KEY in Vercel, then redeploy.':/rate limit|429/i.test(m)?'Groq limit reached. Wait a while or make the video shorter.':/decode/i.test(m)?'That audio file could not be read. Try an MP3 or WAV.':m;
 const run=(id,label,fn)=>$(id).onclick=async()=>{$(id).disabled=true;say(label);try{await fn();say('Done.')}catch(e){say(explain(e.message))}$(id).disabled=false};
 run('bIdeas','Thinking of ideas…',async()=>{ideas=(await ai('ideas',$('topic').value||'anything')).ideas;showIdeas()});
@@ -66,13 +132,14 @@ function person(c={}){
   mesh(B,'box',0,.95,0,1.9,1.9,1,shirt);mesh(B,'box',0,.1,0,1.95,.25,1.05,'#3a2a20');
   G.arms=[-1.32,1.32].map(x=>limb(B,x,1.75,.7,shirt,skin));
   const H=G.head=joint(B,0,1.9);
-  mesh(H,'box',0,.7,0,1.3,1.3,1.2,skin);mesh(H,'box',0,1.4,-.08,1.45,.35,1.4,c.hair||'#532');mesh(H,'box',0,.85,-.62,1.4,1,.25,c.hair||'#532');
+  mesh(H,'box',0,.7,0,1.3,1.3,1.2,skin);mesh(H,'box',0,1.4,-.18,1.45,.35,1.4,c.hair||'#532');mesh(H,'box',0,1.3,.61,1.25,.18,.18,c.hair||'#532');
   if(c.hat==='cap')mesh(H,'box',0,1.62,.3,1.4,.3,1.6,'#26c');
   if(c.hat==='crown')mesh(H,'cyl',0,1.8,0,1.1,.5,1.1,'#fc3');
   if(c.hat==='tall')mesh(H,'cyl',0,2.2,0,1,1.4,1,'#222');
-  G.eyes=[-.28,.28].map(x=>mesh(H,'box',x,.85,.62,.18,.24,.06,'#111'));
+  G.eyes=[-.28,.28].map(x=>{const eye=new THREE.Group();eye.position.set(x,.85,.62);H.add(eye);mesh(eye,'box',0,0,0,.24,.28,.08,'#fff');mesh(eye,'ball',0,0,.055,.12,.15,.06,c.eyes||'#4b3324');mesh(eye,'ball',0,0,.09,.06,.08,.04,'#111');return eye});
   G.brows=[-.28,.28].map(x=>mesh(H,'box',x,1.13,.63,.38,.09,.05,'#2a1a10'));
   G.mouth=mesh(H,'box',0,.35,.62,.5,.1,.06,'#611');
+  G.mouthBase=G.mouth.scale.clone();
   G.corners=[-.31,.31].map(x=>mesh(H,'box',x,.35,.63,.12,.1,.05,'#611'));
   G.icon=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthTest:false}));G.icon.position.y=6.6;G.icon.scale.set(1.6,1.6,1);G.icon.visible=false;G.add(G.icon);
   G.scale.setScalar(c.scale||1);return G;
@@ -134,6 +201,7 @@ function build(s,bible){
   if(s.weather==='rain'||s.weather==='snow'){S.drops=new THREE.Group();const r=s.weather==='rain';for(let i=0;i<350;i++)mesh(S.drops,'box',rand(i)*30-15,rand(i+1)*20,rand(i+2)*30-20,.05,r?.7:.12,.05,r?'#bde':'#fff').castShadow=false;S.add(S.drops)}
   return S;
 }
+function releaseScene(scene){scene.traverse(object=>{if(object.isLight)object.shadow?.dispose();if(object.isSprite)object.material.dispose()})}
 function pose(S,s,t,k){
   const ease=v=>v*v*(3-2*v);
   S.actors.forEach(([p,a],n)=>{
@@ -175,8 +243,10 @@ function pose(S,s,t,k){
     [[p.arms[0],aL,eL],[p.arms[1],aR,eR]].forEach(([j,r,e])=>{lerpA(j,...r);lerpA(j.low,e)});
     [[p.legs[0],lL,kL],[p.legs[1],lR,kR]].forEach(([j,r,e])=>{lerpA(j,r);lerpA(j.low,e)});
     const scared=act==='scared'||act==='surprised'||a.mood==='scared',happy=a.mood==='happy'||act==='laugh'||act==='cheer';
-    p.mouth.scale.set(scared?.6:happy?1.4:1,act==='talk'||act==='laugh'?1+Math.abs(Math.sin(t*13))*3:scared?4:1,1);
-    p.eyes.forEach(e=>e.scale.set(scared?1.4:1,act==='sleep'||t%3<.12?.15:scared?1.4:1,1));
+    const mouthOpen=act==='talk'?1+Math.abs(Math.sin(t*13))*2.2:act==='laugh'?2.4:scared?3.2:happy?1.8:1;
+    p.mouth.scale.set(p.mouthBase.x,p.mouthBase.y*mouthOpen,p.mouthBase.z);
+    const blinking=act==='sleep'||t%3<.12;
+    p.eyes.forEach(e=>e.scale.set(scared?1.08:1,blinking?.08:scared?1.08:1,1));
     p.brows.forEach((e,i)=>{e.rotation.z=(a.mood==='angry'?-.4:a.mood==='sad'||act==='cry'?.35:0)*(i?-1:1);e.position.y=scared?1.25:1.13});
     const sad=a.mood==='sad'||act==='cry';p.corners.forEach(c=>{c.visible=happy||sad||a.mood==='angry';c.position.y=happy?.46:.25});
     const ch={surprised:'!',scared:'!',think:'?',sleep:'z',hug:'♥',dance:'♪'}[act];
@@ -186,78 +256,166 @@ function pose(S,s,t,k){
   S.drops?.children.forEach((d,i)=>d.position.y=(rand(i+1)*20-t*(s.weather==='rain'?18:3)%20+20)%20);
   const who=S.actors.find(([,a])=>a.act==='talk')||S.actors[0],f=who?.[0].position||new THREE.Vector3(),e=k*k*(3-2*k),h=who?3.6*who[0].scale.y:3;
   // [from x,y,z, to x,y,z, look x,y,z, lens]
-  const C=[[0,9,30, 0,7,23, 0,3,-4, 45], [f.x+2,5,f.z+12, f.x+.5,4.6,f.z+8, f.x,h,f.z, 34], [-15,6,17, -6,6,20, 0,3,-2, 42], [f.x+5,1.2,f.z+11, f.x+2,1.6,f.z+10, f.x,h,f.z, 48], [12,11,20, 5,9,21, 0,2,-3, 45], [f.x-7,5,f.z+10, f.x-3,4.5,f.z+11, f.x,h-.5,f.z, 38], [0,24,17, 0,17,21, 0,1,-3, 45]][s.angle%7];
+  const cameras=[[0,9,30, 0,7,23, 0,3,-4, 45], [f.x+2,5,f.z+12, f.x+.5,4.6,f.z+8, f.x,h,f.z, 34], [-15,6,17, -6,6,20, 0,3,-2, 42], [f.x+5,1.2,f.z+11, f.x+2,1.6,f.z+10, f.x,h,f.z, 48], [12,11,20, 5,9,21, 0,2,-3, 45], [f.x-7,5,f.z+10, f.x-3,4.5,f.z+11, f.x,h-.5,f.z, 38], [0,24,17, 0,17,21, 0,1,-3, 45]];
+  const cameraIndex={wide:0,close:1,orbit:2,follow:5,top:6}[s.cam]??s.angle%7,C=cameras[cameraIndex];
   const mix=i=>C[i]+(C[i+3]-C[i])*e;cam.position.set(mix(0),mix(1),mix(2));cam.fov=C[9]+(cam.aspect>1?-6:6);cam.updateProjectionMatrix();cam.lookAt(C[6],C[7],C[8]);
-  if(/boom|crash|bang|shook|roar/.test(s.line)){const q=Math.max(0,1-k*2.5);cam.position.x+=Math.sin(t*90)*q*.7;cam.position.y+=Math.cos(t*77)*q*.5}
+  if(s.cam==='orbit'){const orbit=t*.35;cam.position.set(f.x+Math.sin(orbit)*11,6,f.z+Math.cos(orbit)*11);cam.lookAt(f.x,h,f.z)}
+  if(/boom|crash|bang|shook|roar/.test(s.line)&&!$('reduceMotion').checked){const q=Math.max(0,1-k*2.5);cam.position.x+=Math.sin(t*90)*q*.35;cam.position.y+=Math.cos(t*77)*q*.25}
 }
 // build + timing
-let plan;
+const MAX_AUDIO_BYTES=100*1024*1024,MAX_AUDIO_SECONDS=600,MAX_SCENES=60;
+let plan,lastVideoUrl;
 run('bBuild','Designing characters and props…',async()=>{
-  $('bPlay').disabled=true;const files=[...$('audio').files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})),text=$('script').value.trim();
+  $('bPlay').disabled=true;
+  const files=[...$('audio').files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})),text=$('script').value.trim();
   if(!files.length||!text)throw Error(text?'Upload the voice audio first (step 3).':'Write a script first (step 2).');
-  const ac=new AudioContext(),bufs=[];for(const x of files)bufs.push(await ac.decodeAudioData(await x.arrayBuffer()));
-  const buf=ac.createBuffer(1,bufs.reduce((n,b)=>n+b.length,0),ac.sampleRate);let at=0;for(const b of bufs){buf.copyToChannel(b.getChannelData(0),0,at);at+=b.length}ac.close();
-  const lines=text.match(/[^.!?]+[.!?]+["”']?|[^.!?]+$/g).map(l=>l.trim()).filter(Boolean);
-  let {bible,shots}=saved?.text===text?saved:{};
-  if(!shots){bible=await ai('bible',text.slice(0,11000));shots=[];$('bar').hidden=false;
-    for(let i=0;i<lines.length;i+=12){
-      $('bar').value=i/lines.length;say(`Staging lines ${i+1} to ${Math.min(i+12,lines.length)} of ${lines.length}…`);
-      const d=await ai('shots',JSON.stringify({cast:Object.keys(bible.cast||{}),props:Object.keys(bible.props||{}),previous:shots.at(-1),lines:lines.slice(i,i+12).map((l,j)=>`${i+j}: ${l}`)}));
-      shots.push(...d.shots);
+  if(files.reduce((sum,file)=>sum+file.size,0)>MAX_AUDIO_BYTES)throw Error('Voice audio must be smaller than 100 MB total.');
+  const lines=splitSentences(text);
+  if(!lines.length)throw Error('Add at least one complete sentence to the script.');
+  if(lines.length>MAX_SCENES)throw Error(`This render has ${lines.length} scenes. Split the video into shorter parts (maximum ${MAX_SCENES} scenes).`);
+  const audioContext=new AudioContext();let buffers=[],buf;
+  try{
+    for(const file of files)buffers.push(await audioContext.decodeAudioData(await file.arrayBuffer()));
+    const totalFrames=buffers.reduce((sum,audio)=>sum+audio.length,0);
+    buf=audioContext.createBuffer(2,totalFrames,audioContext.sampleRate);
+    let offset=0;
+    for(const audio of buffers){
+      for(let channel=0;channel<2;channel++)buf.copyToChannel(audio.getChannelData(Math.min(channel,audio.numberOfChannels-1)),channel,offset);
+      offset+=audio.length;
     }
-    $('bar').hidden=true;saved={text,bible,shots};}
+  }finally{await audioContext.close()}
+  if(buf.duration>MAX_AUDIO_SECONDS)throw Error('Voice audio must be 10 minutes or shorter.');
+  let {bible,shots}=saved?.text===text?saved:{};
+  if(!shots){
+    bible=await ai('bible',text.slice(0,11000));shots=[];$('bar').hidden=false;
+    try{
+      for(let i=0;i<lines.length;i+=12){
+        $('bar').value=i/lines.length;say(`Staging lines ${i+1} to ${Math.min(i+12,lines.length)} of ${lines.length}…`);
+        const d=await ai('shots',JSON.stringify({cast:Object.keys(bible.cast||{}),props:Object.keys(bible.props||{}),previous:shots.at(-1),lines:lines.slice(i,i+12).map((line,j)=>`${i+j}: ${line}`)}));
+        if(!Array.isArray(d.shots))throw Error('The scene planner returned invalid scenes. Try building scenes again.');
+        shots.push(...d.shots);
+      }
+    }finally{$('bar').hidden=true}
+    saved={text,bible,shots};
+  }
   showCast(bible,lines.length);
-  // estimate line ends by length, then snap each to the quietest nearby moment
-  const data=buf.getChannelData(0),sr=buf.sampleRate,total=lines.join('').length;
-  const loud=t=>{let v=0,a=Math.max(0,(t-.08)*sr|0);for(let i=a;i<a+.16*sr;i+=20)v+=Math.abs(data[i]||0);return v};
-  let chars=0,start=0;
+  const estimated=estimateBoundaries(lines,buf.duration,buf.getChannelData(0),buf.sampleRate);
+  const minScene=Math.min(.25,buf.duration/lines.length);
+  const restored=saved?.text===text&&Array.isArray(saved.boundaries)&&saved.boundaries.length===lines.length+1&&saved.boundaries.every(Number.isFinite)&&saved.boundaries[0]===0&&Math.abs(saved.boundaries.at(-1)-buf.duration)<.1&&saved.boundaries.every((time,i)=>i===0||time-saved.boundaries[i-1]>=minScene-1e-6);
+  const boundaries=restored?saved.boundaries:estimated;
   const timed=lines.map((line,i)=>{
-    chars+=line.length;let end=buf.duration*chars/total;
-    if(i<lines.length-1){let best=end;for(let t=end-.8;t<end+.8;t+=.04)if(t>start+.3&&loud(t)<loud(best))best=t;end=best}
-    const o={line,start,end,shot:{...(shots.find(s=>s.i===i)||shots[i]||shots.at(-1)),angle:i,line:line.toLowerCase()}};start=end;return o;
+    const shot=shots.find(scene=>scene.i===i)||shots[i]||shots.at(-1)||{};
+    return{line,start:boundaries[i],end:boundaries[i+1],shot:{...shot,angle:i,line:line.toLowerCase(),cam:['wide','close','orbit','follow','top'].includes(shot.cam)?shot.cam:['wide','close','follow'][i%3]}};
   });
-  plan={bible,timed,buf};$('bPlay').disabled=false;
+  plan={bible,timed,buf};showStoryboard(timed);showTimeline(timed,buf.duration);$('bPlay').disabled=false;
 });
+$('musicLevel').oninput=()=>{$('musicValue').textContent=`${$('musicLevel').value}%`};
 $('bPlay').onclick=async()=>{
-  const {bible,timed,buf}=plan;const [W,H]={l:[1920,1080],p:[1080,1920],ps:[720,1280]}[$('shape').value];cv.width=W;cv.height=H;gl.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();
-  const ac=new AudioContext(),src=ac.createBufferSource(),dest=ac.createMediaStreamDestination();
-  src.buffer=buf;src.connect(dest);src.connect(ac.destination);
-  const stream=new MediaStream([...cv.captureStream(30).getTracks(),...dest.stream.getTracks()]);
-  const type=['video/mp4;codecs=avc1.42E028,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
-  const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:16e6}),chunks=[];
-  let cur=-1,S,failed=false;say('Preparing scenes…');await sleep(.05);
-  const scenes=[];$('bar').hidden=false;$('bPlay').disabled=true;
-  for(const [i,l] of timed.entries()){scenes.push(build(l.shot,bible));gl.compile(scenes[i],cam);if(i%4===0){$('bar').value=i/timed.length;say(`Preparing scene ${i+1} of ${timed.length}…`);await sleep(0)}}
-  rec.ondataavailable=e=>chunks.push(e.data);
-  const hide=()=>{if(document.hidden){failed=true;rec.stop();src.stop()}};
-  document.addEventListener('visibilitychange',hide);
-  $('bStop').hidden=false;let cancelled=false;$('bStop').onclick=()=>{cancelled=true;rec.stop();src.stop()};
-  rec.onstop=()=>{$('bStop').hidden=true;$('bar').hidden=true;if(cancelled){document.removeEventListener('visibilitychange',hide);ac.close();$('bPlay').disabled=false;return say('Render cancelled.')}
-    document.removeEventListener('visibilitychange',hide);ac.close();$('bPlay').disabled=false;
-    if(failed)return say('Stopped because the tab was hidden. Render again.');
-    const a=$('dl');a.href=URL.createObjectURL(new Blob(chunks,{type}));a.download='story.'+(type.includes('mp4')?'mp4':'webm');a.textContent='Download video';say('Video ready.');
+  if(!plan)return;
+  const {bible,timed,buf}=plan,[W,H]={l:[1920,1080],p:[1080,1920],ps:[720,1280]}[$('shape').value];
+  const fps=Number($('fps').value),bitrates={compact:4e6,standard:8e6,high:16e6};
+  let ac,stream,src,rec,hide,started=false,cancelled=false,failed=false,current=-1,activeScene,scenes=[],musicSource,renderError;
+  const cleanup=()=>{
+    if(hide)document.removeEventListener('visibilitychange',hide);
+    stream?.getTracks().forEach(track=>track.stop());
+    scenes.forEach(scene=>{if(scene)releaseScene(scene)});
+    scenes.length=0;
+    if(ac&&ac.state!=='closed')ac.close().catch(()=>{});
+    $('bStop').hidden=true;$('bar').hidden=true;$('bPlay').disabled=false;
   };
-  const mf=$('music').files[0];
-  if(mf){const m=ac.createBufferSource(),v=ac.createGain();m.buffer=await ac.decodeAudioData(await mf.arrayBuffer());m.loop=true;v.gain.value=.12;m.connect(v);v.connect(dest);v.connect(ac.destination);m.start()}
-  const boom_=l=>/boom|crash|bang/.test(l),sfx=(f1,f2,len,vol)=>{const o=ac.createOscillator(),v=ac.createGain(),n=ac.currentTime;o.type='triangle';o.frequency.setValueAtTime(f1,n);o.frequency.exponentialRampToValueAtTime(f2,n+len);v.gain.setValueAtTime(vol,n);v.gain.exponentialRampToValueAtTime(.001,n+len);o.connect(v);v.connect(dest);v.connect(ac.destination);o.start();o.stop(n+len)};
-  $('bPlay').disabled=true;say('Rendering in real time…');await ac.resume();rec.start(1000);const t0=ac.currentTime;src.start();
-  (function frame(){
-    if(rec.state!=='recording')return;
-    const t=ac.currentTime-t0;if(t>=buf.duration)return rec.stop();
-    let i=timed.findIndex(l=>t<l.end);if(i<0)i=timed.length-1;
-    const L=timed[i],k=(t-L.start)/(L.end-L.start||1);
-    if(i!==cur){if(boom_(timed[i].shot.line))sfx(90,30,.8,.5);else if(i%3===0)sfx(300,900,.18,.05);S?.traverse(o=>o.shadow?.dispose());S=scenes[i];cur=i}
-    pose(S,L.shot,t,k);gl.render(S,cam);g.drawImage(gl.domElement,0,0);
-    const vg=g.createRadialGradient(cv.width/2,cv.height/2,cv.height*.3,cv.width/2,cv.height/2,cv.height*.75);vg.addColorStop(0,'#0000');vg.addColorStop(1,'#0007');g.fillStyle=vg;g.fillRect(0,0,cv.width,cv.height);
-    const age=t-L.start,boom=/boom|crash|bang/.test(L.shot.line);
-    if(age<.18){g.fillStyle=boom?`rgba(255,255,255,${1-age/.18})`:`rgba(0,0,0,${(1-age/.18)*.6})`;g.fillRect(0,0,cv.width,cv.height)}
-    const words=L.line.split(/\s+/);let c=k*words.join('').length,w=0;while(w<words.length-1&&(c-=words[w].length)>0)w++;
-    const W=cv.width,H=cv.height,group=words.slice(w-w%3,w-w%3+3);let size=Math.round(Math.min(W,H)*.085);
-    g.font=`900 ${size}px system-ui`;const full=g.measureText(group.join(' ')).width;if(full>W*.9){size*=W*.9/full;g.font=`900 ${size}px system-ui`}
-    g.textAlign='left';g.lineJoin='round';g.lineWidth=size*.2;g.strokeStyle='#000';let px=(W-g.measureText(group.join(' ')).width)/2;
-    group.forEach((word,j)=>{g.fillStyle=j===w%3?'#ffe034':'#fff';g.strokeText(word,px,H*.73);g.fillText(word,px,H*.73);px+=g.measureText(word+' ').width});
-    $('bar').value=t/buf.duration;const left=Math.ceil(buf.duration-t);say(`Rendering ${Math.round(t/buf.duration*100)}%, ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')} left`);
-    requestAnimationFrame(frame);
-  })();
+  const stopSource=()=>{if(started)try{src.stop()}catch{}};
+  $('bPlay').disabled=true;$('bar').hidden=false;$('bar').value=0;
+  try{
+    if(!window.MediaRecorder||!cv.captureStream)throw Error('This browser cannot record video. Try a current version of Chrome, Edge, or Firefox.');
+    const type=['video/mp4;codecs=avc1.42E028,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm'].find(candidate=>MediaRecorder.isTypeSupported(candidate));
+    if(!type)throw Error('No supported MP4 or WebM recording format was found in this browser.');
+    const musicFile=$('music').files[0];
+    if(musicFile?.size>MAX_AUDIO_BYTES)throw Error('Music audio must be smaller than 100 MB.');
+    cv.width=W;cv.height=H;gl.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();
+    ac=new AudioContext();src=ac.createBufferSource();src.buffer=buf;
+    const destination=ac.createMediaStreamDestination(),voiceCompressor=ac.createDynamicsCompressor();
+    voiceCompressor.threshold.value=-18;voiceCompressor.knee.value=18;voiceCompressor.ratio.value=3;voiceCompressor.attack.value=.005;voiceCompressor.release.value=.25;
+    src.connect(voiceCompressor);voiceCompressor.connect(destination);voiceCompressor.connect(ac.destination);
+    stream=new MediaStream([...cv.captureStream(fps).getTracks(),...destination.stream.getTracks()]);
+    rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:bitrates[$('quality').value]});
+    const chunks=[];
+    let musicBuffer;
+    if(musicFile){musicBuffer=await ac.decodeAudioData(await musicFile.arrayBuffer());if(musicBuffer.duration>MAX_AUDIO_SECONDS)throw Error('Music audio must be 10 minutes or shorter.')}
+    $('bar').value=0;say('Preparing scenes…');
+    for(const [i,line] of timed.entries()){
+      scenes.push(build(line.shot,bible));gl.compile(scenes[i],cam);
+      if(i%3===0){$('bar').value=i/timed.length;say(`Preparing scene ${i+1} of ${timed.length}…`);await sleep(0)}
+    }
+    let musicGain,lastDuck=0,lastProgress=0,transitionStart=-1;
+    const transitionCanvas=document.createElement('canvas'),transitionContext=transitionCanvas.getContext('2d');
+    transitionCanvas.width=W;transitionCanvas.height=H;
+    if(musicBuffer){
+      musicSource=ac.createBufferSource();musicSource.buffer=musicBuffer;musicSource.loop=true;
+      musicGain=ac.createGain();musicGain.gain.value=Number($('musicLevel').value)/100;
+      musicSource.connect(musicGain);musicGain.connect(destination);musicGain.connect(ac.destination);musicSource.start();
+    }
+    const impact=line=>/\b(boom|crash|bang|roar|explosion)\b/i.test(line);
+    const sfx=(from,to,length,volume)=>{
+      const oscillator=ac.createOscillator(),gain=ac.createGain(),now=ac.currentTime;
+      oscillator.type='triangle';oscillator.frequency.setValueAtTime(from,now);oscillator.frequency.exponentialRampToValueAtTime(to,now+length);
+      gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.001,now+length);
+      oscillator.connect(gain);gain.connect(destination);gain.connect(ac.destination);oscillator.start();oscillator.stop(now+length);
+    };
+    const voiceLevel=time=>{
+      const data=buf.getChannelData(0),start=Math.max(0,Math.floor(time*buf.sampleRate)),end=Math.min(data.length,start+Math.floor(buf.sampleRate*.12));
+      let energy=0,count=0;for(let i=start;i<end;i+=64){energy+=data[i]*data[i];count++}
+      return count?Math.sqrt(energy/count):0;
+    };
+    rec.ondataavailable=event=>{if(event.data.size)chunks.push(event.data)};
+    rec.onerror=event=>{renderError=event.error?.message||'The browser recorder failed.';stopSource();if(rec.state==='recording')rec.stop()};
+    rec.onstop=()=>{
+      cleanup();
+      if(cancelled)return say('Render cancelled.');
+      if(failed)return say('Rendering stopped because this tab was hidden. Keep it visible and try again.');
+      if(renderError)return say(renderError);
+      if(!chunks.length)return say('The browser did not produce a video file. Try a lower quality setting or another browser.');
+      if(lastVideoUrl)URL.revokeObjectURL(lastVideoUrl);
+      lastVideoUrl=URL.createObjectURL(new Blob(chunks,{type}));
+      const download=$('dl');download.href=lastVideoUrl;download.download=`story.${type.includes('mp4')?'mp4':'webm'}`;download.textContent='Download video';
+      say('Video ready.');
+    };
+    hide=()=>{if(document.hidden&&rec.state==='recording'){failed=true;rec.stop();stopSource()}};
+    document.addEventListener('visibilitychange',hide);
+    $('bStop').hidden=false;$('bStop').onclick=()=>{cancelled=true;if(rec.state==='recording')rec.stop();stopSource()};
+    $('bar').value=0;say('Rendering in real time…');await ac.resume();rec.start(1000);src.start();started=true;
+    const startTime=ac.currentTime;
+    (function frame(){
+      if(rec.state!=='recording')return;
+      const elapsed=ac.currentTime-startTime;
+      if(elapsed>=buf.duration){rec.stop();return}
+      let i=timed.findIndex(line=>elapsed<line.end);if(i<0)i=timed.length-1;
+      const line=timed[i],progress=Math.max(0,Math.min(1,(elapsed-line.start)/(line.end-line.start||1)));
+      if(i!==current){
+        if(current>=0&&!$('reduceMotion').checked){transitionContext.drawImage(cv,0,0,W,H);transitionStart=elapsed}
+        if($('sfxEnabled').checked&&impact(line.line))sfx(100,38,.45,.2);
+        if(scenes[current]){releaseScene(scenes[current]);scenes[current]=null}
+        activeScene=scenes[i];current=i;
+      }
+      if(musicGain&&elapsed-lastDuck>.12){musicGain.gain.setTargetAtTime(Number($('musicLevel').value)/100*(voiceLevel(elapsed)>.025 ? .28 : 1),ac.currentTime,.2);lastDuck=elapsed}
+      pose(activeScene,line.shot,elapsed,progress);gl.render(activeScene,cam);g.drawImage(gl.domElement,0,0);
+      const W=cv.width,H=cv.height,words=line.line.split(/\s+/),total=words.reduce((sum,word)=>sum+word.length,Math.max(0,words.length-1));
+      let charPosition=progress*total,wordIndex=0;
+      while(wordIndex<words.length-1&&charPosition>words[wordIndex].length){charPosition-=words[wordIndex].length+1;wordIndex++}
+      const groupStart=Math.floor(wordIndex/3)*3,group=words.slice(groupStart,groupStart+3);
+      let size=Math.round(Math.min(W,H)*.075);g.font=`900 ${size}px system-ui`;const full=g.measureText(group.join(' ')).width;
+      if(full>W*.86){size*=W*.86/full;g.font=`900 ${size}px system-ui`}
+      g.textAlign='left';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=size*.2;g.strokeStyle='#000';
+      let x=(W-g.measureText(group.join(' ')).width)/2;
+      group.forEach((word,j)=>{g.fillStyle=groupStart+j===wordIndex?'#ffe034':'#fff';g.strokeText(word,x,H*.76);g.fillText(word,x,H*.76);x+=g.measureText(word+' ').width});
+      if(transitionStart>=0&&elapsed-transitionStart<.18){g.globalAlpha=1-(elapsed-transitionStart)/.18;g.drawImage(transitionCanvas,0,0,W,H);g.globalAlpha=1}
+      if(impact(line.line)&&elapsed-line.start<.12&&!$('reduceMotion').checked){g.fillStyle=`rgba(255,255,255,${1-(elapsed-line.start)/.12})`;g.fillRect(0,0,W,H)}
+      if(elapsed-lastProgress>.2){$('bar').value=elapsed/buf.duration;const remaining=Math.ceil(buf.duration-elapsed);say(`Rendering ${Math.round(elapsed/buf.duration*100)}%, ${Math.floor(remaining/60)}:${String(remaining%60).padStart(2,'0')} left`);lastProgress=elapsed}
+      requestAnimationFrame(frame);
+    })();
+  }catch(error){
+    stopSource();
+    if(rec?.state==='recording'){renderError=explain(error.message);rec.stop();return}
+    cleanup();say(explain(error.message));
+  }
 };
 </script>
