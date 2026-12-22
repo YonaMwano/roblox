@@ -31,6 +31,7 @@ import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {estimateBoundaries, formatTimestamp, splitSentences} from './video-timing.js';
 import {easeInOutCubic, getCaptionState, getCameraShake} from './video-effects.js';
+import {createSupportedRecorder} from './video-recorder.js';
 const $=id=>document.getElementById(id), say=t=>$('msg').textContent=t, sleep=s=>new Promise(r=>setTimeout(r,s*1000));
 async function ai(task,input){
   for(let n=0;n<8;n++){
@@ -353,8 +354,6 @@ $('bPlay').onclick=async()=>{
   $('bPlay').disabled=true;$('bar').hidden=false;$('bar').value=0;
   try{
     if(!window.MediaRecorder||!cv.captureStream)throw Error('This browser cannot record video. Try a current version of Chrome, Edge, or Firefox.');
-    const type=['video/mp4;codecs=avc1.42E028,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm'].find(candidate=>MediaRecorder.isTypeSupported(candidate));
-    if(!type)throw Error('No supported MP4 or WebM recording format was found in this browser.');
     const musicFile=$('music').files[0];
     if(musicFile?.size>MAX_AUDIO_BYTES)throw Error('Music audio must be smaller than 100 MB.');
     cv.width=W;cv.height=H;gl.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();
@@ -363,7 +362,8 @@ $('bPlay').onclick=async()=>{
     voiceCompressor.threshold.value=-18;voiceCompressor.knee.value=18;voiceCompressor.ratio.value=3;voiceCompressor.attack.value=.005;voiceCompressor.release.value=.25;
     src.connect(voiceCompressor);voiceCompressor.connect(destination);voiceCompressor.connect(ac.destination);
     stream=new MediaStream([...cv.captureStream(fps).getTracks(),...destination.stream.getTracks()]);
-    rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:bitrates[$('quality').value]});
+    rec=createSupportedRecorder(stream,MediaRecorder,bitrates[$('quality').value]);
+    const type=rec.mimeType||'video/webm';
     const chunks=[];
     let musicBuffer;
     if(musicFile){musicBuffer=await ac.decodeAudioData(await musicFile.arrayBuffer());if(musicBuffer.duration>MAX_AUDIO_SECONDS)throw Error('Music audio must be 10 minutes or shorter.')}
