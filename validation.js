@@ -159,7 +159,9 @@ export function qaScenes(timed, duration) {
     if (dur > 4) warnings.push(`Scene ${i + 1} lasts ${dur.toFixed(1)}s — long for a Short. Consider splitting the line.`);
     if (dur < 0.4) warnings.push(`Scene ${i + 1} is only ${dur.toFixed(2)}s — may flash by.`);
     if (!(t.shot.actors || []).length) warnings.push(`Scene ${i + 1} has no actors.`);
-    const lineWords = new Set(String(t.line).toLowerCase().replace(/[^a-z0-9 ]/g, '').split(/\s+/));
+    // Clause sub-shots carry fullLine: a prop named anywhere in the
+    // sentence counts as named (avoids false warnings on clause cuts).
+    const lineWords = new Set(String(t.fullLine || t.line).toLowerCase().replace(/[^a-z0-9 ]/g, '').split(/\s+/));
     for (const p of t.shot.props || []) {
       const propWords = String(p.id).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 2);
       if (propWords.length && !propWords.some(w => lineWords.has(w))) {

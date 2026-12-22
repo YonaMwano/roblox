@@ -1,7 +1,7 @@
 // Central settings — edit here to update behaviour everywhere.
 // Bump VERSION in VERSION file + CHANGELOG.md when you change behaviour.
 export const CONFIG = {
-  version: '4.0.0',
+  version: '4.0.1',
   defaultMinutes: 1,          // 60-second Short by default
   wordsPerMinute: 255,        // narration pace the script generator targets
   maxScenes: 60,              // sentences per video

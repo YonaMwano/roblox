@@ -38,6 +38,8 @@ export async function renderOfflineMp4({
 }) {
   const support = await offlineSupport(width, height, fps, bitrate);
   if (!support.ok) throw new Error(support.reason);
+  // Fail fast: check audio encoding BEFORE rendering hundreds of frames.
+  const audioPlan = audioBuffer ? await pickAudioCodec(audioBuffer) : null;
   const totalFrames = frameCount(duration, fps);
   const videoSamples = [];
   let avcC = null, encodeError = null;
@@ -80,7 +82,7 @@ export async function renderOfflineMp4({
   }
 
   let audio = null;
-  if (audioBuffer) audio = await encodeAac(audioBuffer, signal);
+  if (audioBuffer) audio = await encodeAudio(audioBuffer, audioPlan, signal);
   const bytes = muxMp4({
     video: { width, height, fps, avcC, samples: videoSamples },
     audio
@@ -88,14 +90,37 @@ export async function renderOfflineMp4({
   return new Blob([bytes], { type: 'video/mp4' });
 }
 
-async function encodeAac(buffer, signal) {
+// Prefer AAC (best platform compatibility); fall back to Opus-in-MP4 when
+// the browser has no AAC encoder (Chromium without proprietary codecs).
+export async function pickAudioCodec(buffer) {
   if (typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined') {
-    throw new Error('This browser cannot encode AAC audio (no WebCodecs AudioEncoder). Use the real-time fallback or Chrome/Edge.');
+    throw new Error('This browser cannot encode audio (no WebCodecs AudioEncoder). Use the real-time fallback or Chrome/Edge.');
   }
-  const sampleRate = buffer.sampleRate, channels = Math.min(2, buffer.numberOfChannels);
-  const config = { codec: 'mp4a.40.2', sampleRate, numberOfChannels: channels, bitrate: 160000 };
-  const support = await AudioEncoder.isConfigSupported(config).catch(() => null);
-  if (!support?.supported) throw new Error('AAC encoding is not supported by this browser. Use the real-time fallback.');
+  const channels = Math.min(2, buffer.numberOfChannels);
+  const aac = { codec: 'mp4a.40.2', sampleRate: buffer.sampleRate, numberOfChannels: channels, bitrate: 160000 };
+  const aacSupport = await AudioEncoder.isConfigSupported(aac).catch(() => null);
+  if (aacSupport?.supported) return { codec: 'aac', config: aacSupport.config || aac, channels };
+  const opus = { codec: 'opus', sampleRate: 48000, numberOfChannels: channels, bitrate: 160000 };
+  const opusSupport = await AudioEncoder.isConfigSupported(opus).catch(() => null);
+  if (opusSupport?.supported) return { codec: 'opus', config: opusSupport.config || opus, channels };
+  throw new Error('Neither AAC nor Opus audio encoding is supported by this browser. Use the real-time fallback.');
+}
+
+async function resample(buffer, sampleRate, channels) {
+  if (buffer.sampleRate === sampleRate && buffer.numberOfChannels === channels) return buffer;
+  const off = new OfflineAudioContext(channels, Math.ceil(buffer.duration * sampleRate), sampleRate);
+  const src = off.createBufferSource();
+  src.buffer = buffer;
+  src.connect(off.destination);
+  src.start();
+  return off.startRendering();
+}
+
+async function encodeAudio(buffer, plan, signal) {
+  const { codec, channels } = plan;
+  const sampleRate = codec === 'opus' ? 48000 : buffer.sampleRate;
+  if (codec === 'opus') buffer = await resample(buffer, sampleRate, channels);
+  const config = plan.config;
   const samples = [];
   let asc = null, encodeError = null;
   const encoder = new AudioEncoder({
@@ -105,12 +130,12 @@ async function encodeAac(buffer, signal) {
       }
       const data = new Uint8Array(chunk.byteLength);
       chunk.copyTo(data);
-      samples.push({ data, duration: Math.round(chunk.duration * sampleRate / 1e6) || 1024 });
+      samples.push({ data, duration: Math.round(chunk.duration * sampleRate / 1e6) || (codec === 'opus' ? 960 : 1024) });
     },
     error: e => { encodeError = e; }
   });
-  encoder.configure(support.config || config);
-  const frameSize = 1024;
+  encoder.configure(config);
+  const frameSize = codec === 'opus' ? 960 : 1024; // 20ms Opus / AAC frame
   const channelData = Array.from({ length: channels }, (_, c) => buffer.getChannelData(c));
   try {
     for (let start = 0; start < buffer.length; start += frameSize) {
@@ -132,8 +157,8 @@ async function encodeAac(buffer, signal) {
     if (encoder.state !== 'closed') encoder.close();
   }
   if (encodeError) throw encodeError;
-  if (!samples.length || !asc) throw new Error('AAC encoder produced no audio.');
-  // AAC priming: first frame may carry encoder delay; durations stay exact
+  if (!samples.length || (codec === 'aac' && !asc)) throw new Error('Audio encoder produced no audio.');
+  // Encoder priming: first frame may carry delay; durations stay exact
   // per frame, players handle the small offset.
-  return { sampleRate, channels, asc, samples };
+  return { codec, sampleRate, channels, asc, samples };
 }

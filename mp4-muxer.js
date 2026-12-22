@@ -82,6 +82,14 @@ function mp4a(channels, sampleRate, asc) {
   return box('mp4a', zeros(6), u16(1), u32(0), u32(0), u16(channels), u16(16),
     u16(0), u16(0), u32(sampleRate << 16), esds(asc));
 }
+// Opus-in-MP4 (ISO-BMFF encapsulation): 'Opus' sample entry + 'dOps' box.
+// Used when the browser cannot encode AAC (e.g. Chromium without
+// proprietary codecs); AAC remains preferred for platform compatibility.
+function opusEntry(channels, preSkip = 312) {
+  const dOps = box('dOps', u8(0, channels), u16(preSkip), u32(48000), i16(0), u8(0));
+  return box('Opus', zeros(6), u16(1), u32(0), u32(0), u16(channels), u16(16),
+    u16(0), u16(0), u32(48000 << 16), dOps);
+}
 const stsd = entry => fullBox('stsd', 0, 0, u32(1), entry);
 
 function trak({ trackId, timescale, duration, isVideo, width, height, sampleEntry,
@@ -100,8 +108,9 @@ function trak({ trackId, timescale, duration, isVideo, width, height, sampleEntr
 
 // video: { width, height, fps, avcC:Uint8Array, samples:[{data,duration,keyframe}] }
 //        sample durations are in units of 1/(fps*100) seconds; pass duration=100.
-// audio: { sampleRate, channels, asc:Uint8Array, samples:[{data,duration}] } | null
-//        durations in sampleRate units (AAC frame = 1024).
+// audio: { codec:'aac'|'opus', sampleRate, channels, asc?:Uint8Array,
+//          samples:[{data,duration}] } | null
+//        durations in sampleRate units (AAC frame = 1024, Opus 20ms = 960 @48k).
 export function muxMp4({ video, audio = null }) {
   if (!video?.samples?.length) throw new Error('muxMp4 needs at least one video sample.');
   const ftyp = box('ftyp', fourcc('isom'), u32(0x200), fourcc('isom'), fourcc('iso2'),
@@ -130,7 +139,9 @@ export function muxMp4({ video, audio = null }) {
     }),
     audio ? trak({
       trackId: 2, timescale: audio.sampleRate, duration: audioDuration, isVideo: false,
-      sampleEntry: mp4a(audio.channels, audio.sampleRate, audio.asc),
+      sampleEntry: audio.codec === 'opus'
+        ? opusEntry(audio.channels, audio.preSkip)
+        : mp4a(audio.channels, audio.sampleRate, audio.asc),
       durations: audio.samples.map(s => s.duration),
       sizes: audio.samples.map(s => s.data.length),
       keyframes: [], chunkOffset: audioOffset, movieDuration

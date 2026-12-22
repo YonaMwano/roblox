@@ -170,3 +170,15 @@ test('export pack contains title, caption, hashtags', () => {
   assert.match(pack, /#robloxshorts/);
   assert.match(pack, /PINNED COMMENT/);
 });
+
+test('muxer writes Opus-in-MP4 audio track (AAC fallback)', () => {
+  const video = { width: 720, height: 1280, fps: 30, avcC: new Uint8Array([1, 100, 0, 40]),
+    samples: [{ data: new Uint8Array([0, 0, 0, 1, 103]), duration: 100, keyframe: true }] };
+  const audio = { codec: 'opus', sampleRate: 48000, channels: 2,
+    samples: [{ data: new Uint8Array([248, 255, 254]), duration: 960 }] };
+  const bytes = muxMp4({ video, audio });
+  const text = new TextDecoder('latin1').decode(bytes);
+  assert.ok(text.includes('Opus'));
+  assert.ok(text.includes('dOps'));
+  assert.deepEqual(parseBoxes(bytes).map(b => b.type), ['ftyp', 'moov', 'mdat']);
+});
