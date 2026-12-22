@@ -760,33 +760,60 @@ $('back4').onclick = () => goTo(4);
 // ─── AI client ─────────────────────────────────────────────
 async function ai(task, input) {
   for (let n = 0; n < 8; n++) {
-    const r = await fetch('/api/ai', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ task, input, password: $('pw').value })
-    });
-    const d = await r.json().catch(() => ({ error: 'Server error ' + r.status }));
+    let r;
+    try {
+      r = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task, input, password: $('pw').value || '' })
+      });
+    } catch (networkErr) {
+      throw Error('Network error — are you running via vercel dev / a deployed URL? Opening the HTML file directly will not work. (' + (networkErr.message || 'fetch failed') + ')');
+    }
+
+    let d;
+    try {
+      d = await r.json();
+    } catch {
+      throw Error('Server returned non-JSON (status ' + r.status + '). Check that /api/ai is deployed correctly.');
+    }
+
     if (r.ok) return d;
-    if (r.status !== 429 || n === 7) throw Error(d.error || 'Request failed');
-    say(`Rate limited by Groq. Waiting ${d.wait || 30}s…`, 'working');
-    await sleep(d.wait || 30);
+
+    // Rate limit → wait and retry
+    if (r.status === 429 && n < 7) {
+      const wait = d.wait || 30;
+      say(`Rate limited by Groq. Waiting ${wait}s… (${n + 1}/8)`, 'working');
+      await sleep(wait);
+      continue;
+    }
+
+    // Surface the real error from the API
+    throw Error(d.error || ('Request failed with status ' + r.status));
   }
+  throw Error('Too many rate-limit retries. Try again in a minute.');
 }
 
 function run(id, label, fn) {
-  $(id).onclick = async () => {
-    $(id).disabled = true;
+  const btn = $(id);
+  if (!btn) return;
+  btn.onclick = async () => {
+    btn.disabled = true;
     say(label, 'working');
     setProgress(10);
     try {
       await fn();
-      say('Done.', 'success');
+      // success message is often set inside fn; only set generic if still "working"
+      if ($('statusBar').classList.contains('working')) {
+        say('Done.', 'success');
+      }
       setProgress(100);
     } catch (e) {
+      console.error(e);
       say(e.message || String(e), 'error');
       setProgress(0);
     }
-    $(id).disabled = false;
+    btn.disabled = false;
   };
 }
 
@@ -798,44 +825,60 @@ $('script').addEventListener('input', () => {
 
 // ─── Step 1: Ideas ─────────────────────────────────────────
 run('bIdeas', 'Thinking of creative ideas…', async () => {
+  const topic = ($('topic').value || '').trim() || 'anything fun for kids';
   setProgress(30);
-  const d = await ai('ideas', $('topic').value || 'anything fun for kids');
+  const d = await ai('ideas', topic);
   setProgress(80);
+
+  if (!d || !Array.isArray(d.ideas) || d.ideas.length === 0) {
+    throw Error('AI returned no ideas. Try a different topic or try again.');
+  }
+
   $('ideas').replaceChildren(...d.ideas.map((idea, n) => {
     const b = document.createElement('button');
+    b.type = 'button';
     b.className = 'idea-card';
-    b.innerHTML = `<strong>${n + 1}. ${idea.title}</strong><span>${idea.premise}</span>`;
+    const title = idea.title || ('Idea ' + (n + 1));
+    const premise = idea.premise || '';
+    b.innerHTML = `<strong>${n + 1}. ${title}</strong><span>${premise}</span>`;
     b.onclick = () => {
       document.querySelectorAll('.idea-card').forEach(c => c.classList.remove('selected'));
       b.classList.add('selected');
-      $('topic').value = `${idea.title}: ${idea.premise}`;
+      $('topic').value = premise ? `${title}: ${premise}` : title;
       $('ideaNext').style.display = 'flex';
       say('Idea selected. Continue to write the script.', 'success');
     };
     return b;
   }));
   $('ideaNext').style.display = 'none';
+  say(`Got ${d.ideas.length} ideas. Pick one to continue.`, 'success');
 });
 
 // ─── Step 2: Script ────────────────────────────────────────
 run('bScript', 'Writing the script…', async () => {
+  const idea = ($('topic').value || '').trim();
+  if (!idea) throw Error('Enter or select an idea first.');
   const words = Math.round((+$('mins').value || 2) * 170);
-  const parts = Math.ceil(words / 500);
+  const parts = Math.max(1, Math.ceil(words / 500));
   let out = '';
   for (let i = 1; i <= parts; i++) {
     say(`Writing part ${i} of ${parts}…`, 'working');
     setProgress((i / parts) * 90);
     const res = await ai('script', JSON.stringify({
-      idea: $('topic').value,
+      idea,
       part: i,
       parts,
       words: Math.round(words / parts),
       soFar: out.slice(-4000)
     }));
-    out += res.script + '\n\n';
+    if (!res || typeof res.script !== 'string' || !res.script.trim()) {
+      throw Error('AI returned an empty script part. Try again.');
+    }
+    out += res.script.trim() + '\n\n';
     $('script').value = out;
     $('script').dispatchEvent(new Event('input'));
   }
+  say('Script ready. You can edit it, then continue to Voice.', 'success');
 });
 
 $('bCopy').onclick = () => {
@@ -1281,6 +1324,12 @@ run('bBuild', 'Designing characters and staging shots…', async () => {
   say('Designing cast & props…', 'working');
   setProgress(25);
   const bible = await ai('bible', text.slice(0, 11000));
+  if (!bible || typeof bible !== 'object') throw Error('AI returned invalid character bible.');
+  if (!bible.cast || !Object.keys(bible.cast).length) {
+    // soft fallback so the pipeline doesn't hard-crash
+    bible.cast = { Hero: { shirt: '#3b82f6', pants: '#1e3a5f', skin: '#f1c27d', hair: '#532', hat: 'none', scale: 1 } };
+  }
+  bible.props = bible.props || {};
 
   const shots = [];
   const batch = 12;
@@ -1293,7 +1342,17 @@ run('bBuild', 'Designing characters and staging shots…', async () => {
       previous: shots.at(-1),
       lines: lines.slice(i, i + batch).map((l, j) => `${i + j}: ${l}`)
     }));
-    shots.push(...(d.shots || []));
+    if (!d || !Array.isArray(d.shots)) {
+      console.warn('Bad shots response', d);
+      // create minimal fallback shots so render can still try
+      for (let j = i; j < Math.min(i + batch, lines.length); j++) {
+        shots.push({ i: j, set: 'town', time: 'day', weather: 'clear', cam: 'wide',
+          actors: [{ id: Object.keys(bible.cast)[0], x: 0, z: 0, act: 'talk', act2: 'idle', to: [0,0], mood: 'neutral' }],
+          props: [] });
+      }
+    } else {
+      shots.push(...d.shots);
+    }
   }
 
   // Timing: proportional then snap to quiet moments
