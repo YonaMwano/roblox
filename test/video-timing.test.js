@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {estimateBoundaries, formatTimestamp, splitSentences} from '../video-timing.js';
+import {easeInOutCubic, getCaptionState, getCameraShake} from '../video-effects.js';
 
 test('splits narration into punctuated sentences', () => {
   assert.deepEqual(splitSentences('Wait! Here we go. Is it real?'), [
@@ -31,4 +32,23 @@ test('keeps cuts valid for short audio and formats timestamps', () => {
   const boundaries = estimateBoundaries(['One.', 'Two.', 'Three.'], 0.3);
   boundaries.forEach((time, index) => assert.ok(Math.abs(time - index * 0.1) < 1e-12));
   assert.equal(formatTimestamp(65.4), '1:05.40');
+});
+
+test('eases cinematic transitions into a bounded range', () => {
+  assert.equal(easeInOutCubic(-1), 0);
+  assert.equal(easeInOutCubic(0.5), 0.5);
+  assert.equal(easeInOutCubic(2), 1);
+});
+
+test('keeps word-highlighting and three-word captions synchronized', () => {
+  const state = getCaptionState('A tiny hero crossed the bright bridge.', 0.55);
+  assert.equal(state.group.length, 3);
+  assert.ok(state.activeWord >= 0 && state.activeWord < state.words.length);
+  assert.equal(getCaptionState('', 0).group.length, 0);
+});
+
+test('adds camera shake only for impact and respects reduced motion', () => {
+  assert.ok(Math.abs(getCameraShake('A huge boom shook the town.', 1, 0.1, false).x) > 0);
+  assert.deepEqual(getCameraShake('A huge boom shook the town.', 1, 0.1, true), { x: 0, y: 0 });
+  assert.deepEqual(getCameraShake('They reached the bridge.', 1, 0.1, false), { x: 0, y: 0 });
 });
