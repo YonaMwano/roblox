@@ -1,1623 +1,263 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Block Story Studio</title>
-<meta name="description" content="Turn any idea into a blocky animated story video with AI.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Block Story Studio</title>
 <style>
-:root {
-  --bg: #0b0f19;
-  --bg2: #111827;
-  --surface: #1a2234;
-  --surface2: #243049;
-  --border: #2d3a52;
-  --border-hover: #3d4f6f;
-  --text: #e8eef8;
-  --text-dim: #8b9bb8;
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --accent-soft: rgba(59, 130, 246, 0.15);
-  --success: #22c55e;
-  --warning: #f59e0b;
-  --danger: #ef4444;
-  --radius: 12px;
-  --radius-sm: 8px;
-  --shadow: 0 4px 24px rgba(0,0,0,0.35);
-  --font: 'Inter', system-ui, -apple-system, sans-serif;
-  color-scheme: dark;
-}
-
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-html, body {
-  width: 100%;
-  overflow-x: hidden;
-}
-
-body {
-  font-family: var(--font);
-  background: var(--bg);
-  color: var(--text);
-  min-height: 100vh;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
-
-/* Layout */
-.app {
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  min-height: 100vh;
-  width: 100%;
-  overflow-x: hidden;
-}
-
-@media (max-width: 900px) {
-  .app { grid-template-columns: 1fr; }
-  .sidebar { display: none !important; }
-  .mobile-steps { display: flex !important; }
-}
-
-/* Sidebar */
-.sidebar {
-  background: var(--bg2);
-  border-right: 1px solid var(--border);
-  padding: 28px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-}
-
-.logo {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-weight: 800;
-  font-size: 1.15rem;
-  letter-spacing: -0.02em;
-}
-
-.logo-icon {
-  width: 36px;
-  height: 36px;
-  background: linear-gradient(135deg, #3b82f6, #8b5cf6);
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  font-size: 18px;
-}
-
-.steps {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.step {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: all 0.15s;
-  color: var(--text-dim);
-  font-weight: 500;
-  font-size: 0.92rem;
-  border: 1px solid transparent;
-}
-
-.step:hover { background: var(--surface); color: var(--text); }
-.step.active {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-color: rgba(59,130,246,0.25);
-}
-.step.done { color: var(--success); }
-.step.done .step-num { background: var(--success); color: #fff; }
-
-.step-num {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--surface2);
-  display: grid;
-  place-items: center;
-  font-size: 0.75rem;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.step.active .step-num { background: var(--accent); color: #fff; }
-
-.sidebar-footer {
-  margin-top: auto;
-  font-size: 0.78rem;
-  color: var(--text-dim);
-  line-height: 1.5;
-}
-
-/* Main */
-.main {
-  padding: 28px 32px 110px;
-  max-width: 960px;
-  width: 100%;
-  min-width: 0; /* critical: allow grid child to shrink */
-}
-
-@media (max-width: 700px) {
-  .main { padding: 16px 14px 110px; }
-}
-
-.mobile-steps {
-  display: none;
-  gap: 8px;
-  margin-bottom: 24px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-}
-
-.mobile-steps .step {
-  white-space: nowrap;
-  padding: 8px 14px;
-  font-size: 0.85rem;
-}
-
-h1 {
-  font-size: 1.75rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  margin-bottom: 6px;
-}
-
-.subtitle {
-  color: var(--text-dim);
-  margin-bottom: 28px;
-  font-size: 0.95rem;
-}
-
-/* Panels */
-.panel {
-  display: none;
-  animation: fadeIn 0.25s ease;
-}
-.panel.active { display: block; }
-
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
-}
-
-/* Cards */
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 22px;
-  margin-bottom: 16px;
-}
-
-.card-title {
-  font-weight: 600;
-  font-size: 0.9rem;
-  margin-bottom: 12px;
-  color: var(--text-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-/* Forms */
-label {
-  display: block;
-  font-size: 0.875rem;
-  font-weight: 500;
-  margin-bottom: 6px;
-  color: var(--text-dim);
-}
-
-input[type="text"],
-input[type="password"],
-input[type="number"],
-textarea,
-select {
-  width: 100%;
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 11px 14px;
-  color: var(--text);
-  font: inherit;
-  font-size: 0.95rem;
-  transition: border-color 0.15s;
-  outline: none;
-}
-
-input:focus, textarea:focus, select:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-textarea {
-  min-height: 200px;
-  resize: vertical;
-  line-height: 1.55;
-}
-
-.row {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-  align-items: flex-end;
-}
-
-.row > * { flex: 1 1 140px; min-width: 0; max-width: 100%; }
-
-/* Buttons */
-button, .btn {
-  font: inherit;
-  font-weight: 600;
-  font-size: 0.9rem;
-  padding: 11px 20px;
-  border-radius: var(--radius-sm);
-  border: none;
-  cursor: pointer;
-  transition: all 0.15s;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-
-.btn-primary {
-  background: var(--accent);
-  color: #fff;
-}
-.btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
-.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.btn-secondary {
-  background: var(--surface2);
-  color: var(--text);
-  border: 1px solid var(--border);
-}
-.btn-secondary:hover:not(:disabled) { background: var(--border); border-color: var(--border-hover); }
-
-.btn-ghost {
-  background: transparent;
-  color: var(--text-dim);
-  border: 1px solid transparent;
-}
-.btn-ghost:hover { color: var(--text); background: var(--surface); }
-
-.btn-success {
-  background: var(--success);
-  color: #fff;
-}
-
-.btn-lg { padding: 14px 28px; font-size: 1rem; }
-
-.actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 18px;
-  width: 100%;
-}
-
-.actions button, .actions .btn, .actions a {
-  max-width: 100%;
-}
-
-/* Ideas grid */
-.ideas-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
-  gap: 12px;
-  margin-top: 16px;
-  width: 100%;
-}
-
-.idea-card {
-  background: var(--bg2);
-  border: 2px solid var(--border);
-  border-radius: var(--radius);
-  padding: 14px 16px;
-  text-align: left;
-  cursor: pointer;
-  transition: all 0.15s;
-  color: var(--text);
-  font: inherit;
-  width: 100%;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.idea-card:hover { border-color: var(--border-hover); background: var(--surface); }
-.idea-card.selected {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.idea-card strong {
-  display: block;
-  font-size: 0.95rem;
-  margin-bottom: 6px;
-  line-height: 1.3;
-}
-
-.idea-card span {
-  display: block;
-  font-size: 0.84rem;
-  color: var(--text-dim);
-  line-height: 1.45;
-}
-
-/* File drop */
-.dropzone {
-  border: 2px dashed var(--border);
-  border-radius: var(--radius);
-  padding: 28px;
-  text-align: center;
-  transition: all 0.15s;
-  cursor: pointer;
-  background: var(--bg2);
-}
-
-.dropzone:hover, .dropzone.dragover {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.dropzone p { color: var(--text-dim); font-size: 0.9rem; margin-top: 6px; }
-.dropzone .files { margin-top: 10px; font-size: 0.85rem; color: var(--success); }
-
-/* Character preview */
-.char-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 120px), 1fr));
-  gap: 12px;
-  margin-top: 12px;
-  width: 100%;
-}
-
-.char-card {
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 14px;
-  text-align: center;
-}
-
-.char-swatch {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  margin: 0 auto 10px;
-  display: grid;
-  place-items: center;
-  font-size: 1.4rem;
-  border: 2px solid rgba(255,255,255,0.1);
-}
-
-.char-card .name { font-weight: 600; font-size: 0.9rem; }
-.char-card .meta { font-size: 0.75rem; color: var(--text-dim); margin-top: 2px; }
-
-/* Canvas area */
-.preview-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  margin-top: 16px;
-}
-
-#out {
-  border-radius: var(--radius);
-  background: #000;
-  max-width: 100%;
-  width: auto;
-  height: auto;
-  box-shadow: var(--shadow);
-  border: 1px solid var(--border);
-}
-
-/* Status bar */
-.status-bar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: var(--bg2);
-  border-top: 1px solid var(--border);
-  padding: 10px 16px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  z-index: 100;
-  font-size: 0.88rem;
-  max-width: 100%;
-}
-
-.status-bar .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--text-dim);
-  flex-shrink: 0;
-}
-
-.status-bar.working .dot {
-  background: var(--accent);
-  animation: pulse 1s infinite;
-}
-
-.status-bar.success .dot { background: var(--success); }
-.status-bar.error .dot { background: var(--danger); }
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
-}
-
-#status { flex: 1; color: var(--text-dim); }
-#status strong { color: var(--text); }
-
-.progress-track {
-  width: 120px;
-  height: 4px;
-  background: var(--surface2);
-  border-radius: 2px;
-  overflow: hidden;
-  display: none;
-}
-
-.status-bar.working .progress-track { display: block; }
-
-.progress-fill {
-  height: 100%;
-  background: var(--accent);
-  width: 0%;
-  transition: width 0.3s;
-  border-radius: 2px;
-}
-
-/* Password gate */
-.gate {
-  max-width: 400px;
-  margin: 80px auto;
-  text-align: center;
-}
-
-.gate h1 { margin-bottom: 8px; }
-.gate p { color: var(--text-dim); margin-bottom: 24px; }
-
-/* Utils */
-.hidden { display: none !important; }
-.mt-2 { margin-top: 8px; }
-.mt-3 { margin-top: 12px; }
-.mt-4 { margin-top: 16px; }
-.text-dim { color: var(--text-dim); }
-.text-sm { font-size: 0.85rem; }
-.flex { display: flex; gap: 10px; align-items: center; }
-.error-box {
-  margin-top: 14px;
-  padding: 12px 16px;
-  border-radius: var(--radius-sm);
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.4);
-  color: #fca5a5;
-  font-size: 0.9rem;
-  line-height: 1.45;
-  white-space: pre-wrap;
-}
-.error-box.hidden { display: none !important; }
-
-.btn-spinner {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  border: 2px solid rgba(255,255,255,0.35);
-  border-top-color: #fff;
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-  vertical-align: middle;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-button.loading { opacity: 0.85; cursor: wait; }
-
-
-.badge {
-  display: inline-block;
-  padding: 3px 8px;
-  border-radius: 6px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  background: var(--surface2);
-  color: var(--text-dim);
-}
+:root{color-scheme:light dark;font-family:system-ui,sans-serif}body{max-width:900px;margin:auto;padding:20px;display:grid;gap:12px}
+input,textarea,button{font:inherit;padding:10px;border-radius:6px;border:1px solid #8886}textarea{width:100%;box-sizing:border-box;min-height:180px}
+button{background:#1d6fd1;color:#fff;cursor:pointer}canvas,video{width:min(100%,360px);justify-self:center}#ideas{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}#ideas button{text-align:left;background:Canvas;color:CanvasText;border:2px solid #8886;border-radius:12px;padding:14px}#ideas button:hover,#ideas button[aria-pressed=true]{border-color:#1d6fd1;background:#1d6fd122}
+section{display:grid;gap:10px}[hidden]{display:none!important}#steps{display:flex;flex-wrap:wrap;gap:6px}#steps button{background:#8883;color:CanvasText}#steps button[aria-current=step]{background:#1d6fd1;color:#fff}button:disabled{opacity:.45;cursor:default}progress{width:100%}.chip{display:inline-block;border:1px solid #8886;border-left:14px solid;border-radius:8px;padding:6px 10px;margin:3px}
+#status{position:sticky;bottom:0;background:Canvas;padding:8px}
 </style>
-</head>
-<body>
-
-<div class="app" id="app">
-  <!-- Sidebar -->
-  <aside class="sidebar">
-    <div class="logo">
-      <div class="logo-icon">🧱</div>
-      <span>Block Story Studio</span>
-    </div>
-
-    <nav class="steps" id="steps">
-      <div class="step active" data-step="1">
-        <span class="step-num">1</span>
-        <span>Idea</span>
-      </div>
-      <div class="step" data-step="2">
-        <span class="step-num">2</span>
-        <span>Script</span>
-      </div>
-      <div class="step" data-step="3">
-        <span class="step-num">3</span>
-        <span>Voice</span>
-      </div>
-      <div class="step" data-step="4">
-        <span class="step-num">4</span>
-        <span>Scenes</span>
-      </div>
-      <div class="step" data-step="5">
-        <span class="step-num">5</span>
-        <span>Render</span>
-      </div>
-    </nav>
-
-    <div class="sidebar-footer">
-      <p>AI-powered blocky story videos.<br>Keep this tab visible while rendering.</p>
-      <p class="mt-3">
-        <button class="btn-ghost text-sm" id="btnSave" style="padding:4px 8px">Save project</button>
-        <button class="btn-ghost text-sm" id="btnLoad" style="padding:4px 8px">Load</button>
-      </p>
-    </div>
-  </aside>
-
-  <!-- Main content -->
-  <main class="main">
-    <div class="mobile-steps" id="mobileSteps"></div>
-
-    <!-- Step 1: Idea -->
-    <section class="panel active" id="panel1">
-      <h1>What's your story about?</h1>
-      <p class="subtitle">Describe a topic or paste a full idea. We'll generate 10 creative directions.</p>
-
-      <div class="card">
-        <label for="topic">Your idea or topic</label>
-        <input type="text" id="topic" placeholder="A dragon who is scared of fire..." autocomplete="off">
-        <div class="row mt-3">
-          <div>
-            <label for="mins">Target length (minutes)</label>
-            <input type="number" id="mins" min="0.5" max="10" step="0.5" value="2">
-          </div>
-        </div>
-        <div class="actions">
-          <button class="btn-primary" id="bIdeas" type="button">✨ Suggest 10 ideas</button>
-        </div>
-        <div id="errorBox" class="error-box hidden" role="alert"></div>
-      </div>
-
-      <div id="ideas" class="ideas-grid"></div>
-
-      <div class="actions" id="ideaNext" style="display:none;margin-top:20px">
-        <button class="btn-primary btn-lg" id="goScript" type="button">Continue to Script →</button>
-      </div>
-    </section>
-
-    <!-- Step 2: Script -->
-    <section class="panel" id="panel2">
-      <h1>Write the script</h1>
-      <p class="subtitle">AI will write a narrated kids-style story in parts. You can edit every word.</p>
-
-      <div class="card">
-        <div class="flex" style="justify-content:space-between;margin-bottom:12px">
-          <span class="card-title" style="margin:0">Script</span>
-          <span class="badge" id="wordCount">0 words</span>
-        </div>
-        <textarea id="script" placeholder="Your script will appear here. You can edit freely."></textarea>
-        <div class="actions">
-          <button class="btn-primary" id="bScript">✍️ Write full script</button>
-          <button class="btn-secondary" id="bCopy">Copy for ElevenLabs</button>
-        </div>
-      </div>
-
-      <div class="actions">
-        <button class="btn-ghost" id="back1">← Back</button>
-        <button class="btn-primary btn-lg" id="goVoice">Continue to Voice →</button>
-      </div>
-    </section>
-
-    <!-- Step 3: Voice -->
-    <section class="panel" id="panel3">
-      <h1>Add the voiceover</h1>
-      <p class="subtitle">Copy the script into ElevenLabs (or any TTS), download the audio, then upload it here.</p>
-
-      <div class="card">
-        <div class="dropzone" id="audioZone">
-          <strong>Drop audio files here</strong>
-          <p>or click to browse · MP3, WAV, M4A · Multiple parts OK (name them 01, 02…)</p>
-          <div class="files" id="audioFiles"></div>
-          <input type="file" id="audio" accept="audio/*" multiple hidden>
-        </div>
-      </div>
-
-      <div class="card">
-        <label>Background music (optional)</label>
-        <div class="dropzone" id="musicZone" style="padding:18px">
-          <p style="margin:0">Drop a music track or click to browse</p>
-          <div class="files" id="musicFiles"></div>
-          <input type="file" id="music" accept="audio/*" hidden>
-        </div>
-      </div>
-
-      <div class="card">
-        <label for="shape">Video shape</label>
-        <select id="shape">
-          <option value="p">Vertical 1080×1920 (TikTok / Reels / Shorts)</option>
-          <option value="ps">Vertical 720×1280 (faster preview)</option>
-          <option value="l">Wide 1920×1080 (YouTube)</option>
-        </select>
-      </div>
-
-      <div class="actions">
-        <button class="btn-ghost" id="back2">← Back</button>
-        <button class="btn-primary btn-lg" id="goScenes">Continue to Scenes →</button>
-      </div>
-    </section>
-
-    <!-- Step 4: Scenes -->
-    <section class="panel" id="panel4">
-      <h1>Build the scenes</h1>
-      <p class="subtitle">AI designs the cast, props, and shot list from your script + audio timing.</p>
-
-      <div class="card">
-        <button class="btn-primary btn-lg" id="bBuild">🎬 Design characters & stage shots</button>
-        <p class="text-dim text-sm mt-3">This may take 30–90 seconds depending on script length.</p>
-      </div>
-
-      <div id="biblePreview" class="hidden">
-        <div class="card">
-          <div class="card-title">Cast</div>
-          <div class="char-grid" id="castGrid"></div>
-        </div>
-        <div class="card" id="propsCard">
-          <div class="card-title">Props</div>
-          <div class="char-grid" id="propsGrid"></div>
-        </div>
-        <div class="card">
-          <div class="card-title">Shots staged</div>
-          <p id="shotCount" class="text-dim"></p>
-        </div>
-      </div>
-
-      <div class="actions">
-        <button class="btn-ghost" id="back3">← Back</button>
-        <button class="btn-primary btn-lg" id="goRender" disabled>Continue to Render →</button>
-      </div>
-    </section>
-
-    <!-- Step 5: Render -->
-    <section class="panel" id="panel5">
-      <h1>Render video</h1>
-      <p class="subtitle">Rendering happens in real time in this tab. <strong>Keep the tab visible</strong> — hiding it will stop the render.</p>
-
-      <div class="card">
-        <div class="actions" style="margin:0">
-          <button class="btn-primary btn-lg" id="bPlay" disabled>▶️ Render video</button>
-          <a id="dl" class="btn-success btn-lg hidden"></a>
-        </div>
-        <p class="text-dim text-sm mt-3" id="renderHint">Build scenes first, then press Render.</p>
-      </div>
-
-      <div class="preview-wrap">
-        <canvas id="out" width="720" height="1280"></canvas>
-      </div>
-
-      <div class="actions mt-4">
-        <button class="btn-ghost" id="back4">← Back</button>
-      </div>
-    </section>
-  </main>
-</div>
-
-<!-- Status bar -->
-<div class="status-bar" id="statusBar">
-  <div class="dot"></div>
-  <div id="status">Ready</div>
-  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
-</div>
-
-
-
-<script>
-(function () {
-  'use strict';
-
-  function $(id) { return document.getElementById(id); }
-  function sleep(s) { return new Promise(function (r) { setTimeout(r, s * 1000); }); }
-
-  function say(msg, state) {
-    var bar = $('statusBar');
-    var st = $('status');
-    if (bar) bar.className = 'status-bar' + (state ? ' ' + state : '');
-    if (st) st.textContent = msg;
-  }
-
-  function setProgress(pct) {
-    var el = $('progressFill');
-    if (el) el.style.width = Math.min(100, Math.max(0, pct)) + '%';
-  }
-
-  function showError(msg) {
-    var box = $('errorBox');
-    if (box) {
-      box.textContent = msg;
-      box.classList.remove('hidden');
-    }
-    say(msg, 'error');
-    console.error(msg);
-  }
-
-  function clearError() {
-    var box = $('errorBox');
-    if (box) {
-      box.textContent = '';
-      box.classList.add('hidden');
-    }
-  }
-
-  function setLoading(btn, on, labelWhenDone) {
-    if (!btn) return;
-    if (on) {
-      btn.classList.add('loading');
-      btn.disabled = true;
-      if (!btn.dataset.label) btn.dataset.label = btn.innerHTML;
-      btn.innerHTML = '<span class="btn-spinner"></span> Working…';
-    } else {
-      btn.classList.remove('loading');
-      btn.disabled = false;
-      btn.innerHTML = labelWhenDone || btn.dataset.label || btn.innerHTML;
-    }
-  }
-
-  // Navigation
-  var currentStep = 1;
-  var panels = [1, 2, 3, 4, 5].map(function (n) { return $('panel' + n); });
-
-  function goTo(step) {
-    currentStep = step;
-    panels.forEach(function (p, i) {
-      if (p) p.classList.toggle('active', i + 1 === step);
-    });
-    document.querySelectorAll('.step').forEach(function (el) {
-      var s = +el.dataset.step;
-      el.classList.toggle('active', s === step);
-      el.classList.toggle('done', s < step);
-    });
-    var ms = $('mobileSteps');
-    if (ms) {
-      ms.innerHTML = '';
-      [1, 2, 3, 4, 5].forEach(function (s) {
-        var d = document.createElement('div');
-        d.className = 'step' + (s === step ? ' active' : s < step ? ' done' : '');
-        d.dataset.step = s;
-        d.innerHTML = '<span class="step-num">' + s + '</span><span>' +
-          ['', 'Idea', 'Script', 'Voice', 'Scenes', 'Render'][s] + '</span>';
-        d.onclick = function () { goTo(s); };
-        ms.appendChild(d);
-      });
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  document.querySelectorAll('.step').forEach(function (el) {
-    el.addEventListener('click', function () { goTo(+el.dataset.step); });
-  });
-
-  function navBind(id, step) {
-    var el = $(id);
-    if (el) el.addEventListener('click', function () { goTo(step); });
-  }
-  navBind('goScript', 2);
-  navBind('goVoice', 3);
-  navBind('goScenes', 4);
-  navBind('goRender', 5);
-  navBind('back1', 1);
-  navBind('back2', 2);
-  navBind('back3', 3);
-  navBind('back4', 4);
-
-  // AI client — plain fetch, no modules
-  async function ai(task, input) {
-    clearError();
-    for (var n = 0; n < 6; n++) {
-      var r;
-      try {
-        r = await fetch('/api/ai', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ task: task, input: input })
-        });
-      } catch (networkErr) {
-        var msg = 'Network error. Open the deployed Vercel URL or run "vercel dev". Opening the HTML file directly will not work.\n\n' + (networkErr.message || 'fetch failed');
-        showError(msg);
-        throw new Error(msg);
-      }
-
-      var d;
-      try {
-        d = await r.json();
-      } catch (e) {
-        var msg2 = 'Server returned non-JSON (HTTP ' + r.status + '). Check that api/ai.js is deployed and GROQ_API_KEY is set in Vercel → Environment Variables, then redeploy.';
-        showError(msg2);
-        throw new Error(msg2);
-      }
-
-      if (r.ok) return d;
-
-      if (r.status === 429 && n < 5) {
-        var wait = d.wait || 30;
-        say('Rate limited by Groq. Waiting ' + wait + 's… (' + (n + 1) + '/6)', 'working');
-        await sleep(wait);
-        continue;
-      }
-
-      var msg3 = d.error || ('Request failed (HTTP ' + r.status + ')');
-      showError(msg3);
-      throw new Error(msg3);
-    }
-    var msg4 = 'Too many rate-limit retries. Wait a minute and try again.';
-    showError(msg4);
-    throw new Error(msg4);
-  }
-
-  // Expose for module/render if needed
-  window.__BSS = { $, ai, say, showError, clearError, setProgress, setLoading, goTo, getPlan: function () { return plan; }, setPlan: function (p) { plan = p; } };
-
-  // Word count
-  var scriptEl = $('script');
-  if (scriptEl) {
-    scriptEl.addEventListener('input', function () {
-      var w = scriptEl.value.trim().split(/\s+/).filter(Boolean).length;
-      var wc = $('wordCount');
-      if (wc) wc.textContent = w + ' words';
-    });
-  }
-
-  // ─── SUGGEST IDEAS (works with zero module loading) ───
-  var bIdeas = $('bIdeas');
-  if (!bIdeas) {
-    showError('Suggest button (#bIdeas) not found.');
-  } else {
-    bIdeas.addEventListener('click', async function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (bIdeas.disabled) return;
-
-      clearError();
-      setLoading(bIdeas, true);
-      say('Thinking of creative ideas…', 'working');
-      setProgress(20);
-
-      try {
-        var topic = (($('topic') && $('topic').value) || '').trim() || 'anything fun for kids';
-        setProgress(40);
-        var d = await ai('ideas', topic);
-        setProgress(85);
-
-        if (!d || !Array.isArray(d.ideas) || !d.ideas.length) {
-          throw new Error('AI returned no ideas. Try a different topic or try again.');
-        }
-
-        var grid = $('ideas');
-        if (!grid) throw new Error('Ideas container missing from page.');
-
-        grid.innerHTML = '';
-        d.ideas.forEach(function (idea, n) {
-          var b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'idea-card';
-          var title = idea.title || ('Idea ' + (n + 1));
-          var premise = idea.premise || '';
-          b.innerHTML = '<strong>' + (n + 1) + '. ' + title + '</strong><span>' + premise + '</span>';
-          b.addEventListener('click', function () {
-            document.querySelectorAll('.idea-card').forEach(function (c) { c.classList.remove('selected'); });
-            b.classList.add('selected');
-            if ($('topic')) $('topic').value = premise ? (title + ': ' + premise) : title;
-            if ($('ideaNext')) $('ideaNext').style.display = 'flex';
-            say('Idea selected. Continue to write the script.', 'success');
-          });
-          grid.appendChild(b);
-        });
-
-        if ($('ideaNext')) $('ideaNext').style.display = 'none';
-        say('Got ' + d.ideas.length + ' ideas. Pick one to continue.', 'success');
-        setProgress(100);
-        requestAnimationFrame(function () {
-          grid.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        });
-      } catch (err) {
-        showError(err.message || String(err));
-        setProgress(0);
-      } finally {
-        setLoading(bIdeas, false, '✨ Suggest 10 ideas');
-      }
-    });
-  }
-
-  // ─── Script ───
-  var bScript = $('bScript');
-  if (bScript) {
-    bScript.addEventListener('click', async function (e) {
-      e.preventDefault();
-      if (bScript.disabled) return;
-      clearError();
-      setLoading(bScript, true);
-      say('Writing the script…', 'working');
-      setProgress(10);
-      try {
-        var idea = (($('topic') && $('topic').value) || '').trim();
-        if (!idea) throw new Error('Enter or select an idea first.');
-        var words = Math.round((+(($('mins') && $('mins').value) || 2)) * 170);
-        var parts = Math.max(1, Math.ceil(words / 500));
-        var out = '';
-        for (var i = 1; i <= parts; i++) {
-          say('Writing part ' + i + ' of ' + parts + '…', 'working');
-          setProgress((i / parts) * 90);
-          var res = await ai('script', JSON.stringify({
-            idea: idea,
-            part: i,
-            parts: parts,
-            words: Math.round(words / parts),
-            soFar: out.slice(-4000)
-          }));
-          if (!res || typeof res.script !== 'string' || !res.script.trim()) {
-            throw new Error('AI returned an empty script part. Try again.');
-          }
-          out += res.script.trim() + '\n\n';
-          if ($('script')) {
-            $('script').value = out;
-            $('script').dispatchEvent(new Event('input'));
-          }
-        }
-        say('Script ready. You can edit it, then continue to Voice.', 'success');
-        setProgress(100);
-      } catch (err) {
-        showError(err.message || String(err));
-        setProgress(0);
-      } finally {
-        setLoading(bScript, false, '✍️ Write full script');
-      }
-    });
-  }
-
-  var bCopy = $('bCopy');
-  if (bCopy) {
-    bCopy.addEventListener('click', async function () {
-      try {
-        await navigator.clipboard.writeText(($('script') && $('script').value) || '');
-        say('Script copied to clipboard. Paste it into ElevenLabs.', 'success');
-      } catch (e) {
-        showError('Could not copy. Select the script and copy manually.');
-      }
-    });
-  }
-
-  // File drops
-  function setupDrop(zoneId, inputId, filesId) {
-    var zone = $(zoneId), input = $(inputId), list = $(filesId);
-    if (!zone || !input) return;
-    zone.addEventListener('click', function () { input.click(); });
-    zone.addEventListener('dragover', function (e) { e.preventDefault(); zone.classList.add('dragover'); });
-    zone.addEventListener('dragleave', function () { zone.classList.remove('dragover'); });
-    zone.addEventListener('drop', function (e) {
-      e.preventDefault();
-      zone.classList.remove('dragover');
-      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
-        input.files = e.dataTransfer.files;
-        input.dispatchEvent(new Event('change'));
-      }
-    });
-    input.addEventListener('change', function () {
-      if (list) list.textContent = Array.prototype.map.call(input.files, function (f) { return f.name; }).join(', ') || '';
-    });
-  }
-  setupDrop('audioZone', 'audio', 'audioFiles');
-  setupDrop('musicZone', 'music', 'musicFiles');
-
-  // Build scenes (AI only — 3D comes later at render)
-  var plan = null;
-
-  var bBuild = $('bBuild');
-  if (bBuild) {
-    bBuild.addEventListener('click', async function (e) {
-      e.preventDefault();
-      if (bBuild.disabled) return;
-      clearError();
-      setLoading(bBuild, true);
-      if ($('bPlay')) $('bPlay').disabled = true;
-      if ($('goRender')) $('goRender').disabled = true;
-      say('Designing characters and staging shots…', 'working');
-      setProgress(10);
-      try {
-        var files = Array.prototype.slice.call(($('audio') && $('audio').files) || []).sort(function (a, b) {
-          return a.name.localeCompare(b.name, undefined, { numeric: true });
-        });
-        var text = (($('script') && $('script').value) || '').trim();
-        if (!files.length || !text) throw new Error('Add the script and at least one audio file first.');
-
-        setProgress(15);
-        var ac = new AudioContext();
-        var bufs = [];
-        for (var fi = 0; fi < files.length; fi++) {
-          bufs.push(await ac.decodeAudioData(await files[fi].arrayBuffer()));
-        }
-        var totalLen = bufs.reduce(function (n, b) { return n + b.length; }, 0);
-        var buf = ac.createBuffer(1, totalLen, ac.sampleRate);
-        var at = 0;
-        for (var bi = 0; bi < bufs.length; bi++) {
-          buf.copyToChannel(bufs[bi].getChannelData(0), 0, at);
-          at += bufs[bi].length;
-        }
-        ac.close();
-
-        var lines = (text.match(/[^.!?]+[.!?]+["”']?|[^.!?]+$/g) || []).map(function (l) { return l.trim(); }).filter(Boolean);
-        if (!lines.length) throw new Error('Could not split the script into lines.');
-
-        say('Designing cast & props…', 'working');
-        setProgress(25);
-        var bible = await ai('bible', text.slice(0, 11000));
-        if (!bible || typeof bible !== 'object') throw new Error('AI returned invalid character bible.');
-        if (!bible.cast || !Object.keys(bible.cast).length) {
-          bible.cast = { Hero: { shirt: '#3b82f6', pants: '#1e3a5f', skin: '#f1c27d', hair: '#532', hat: 'none', scale: 1 } };
-        }
-        bible.props = bible.props || {};
-
-        var shots = [];
-        var batch = 12;
-        for (var i = 0; i < lines.length; i += batch) {
-          say('Staging lines ' + (i + 1) + '–' + Math.min(i + batch, lines.length) + ' of ' + lines.length + '…', 'working');
-          setProgress(30 + (i / lines.length) * 50);
-          var d = await ai('shots', JSON.stringify({
-            cast: Object.keys(bible.cast || {}),
-            props: Object.keys(bible.props || {}),
-            previous: shots.length ? shots[shots.length - 1] : null,
-            lines: lines.slice(i, i + batch).map(function (l, j) { return (i + j) + ': ' + l; })
-          }));
-          if (!d || !Array.isArray(d.shots)) {
-            for (var j = i; j < Math.min(i + batch, lines.length); j++) {
-              shots.push({
-                i: j, set: 'town', time: 'day', weather: 'clear', cam: 'wide',
-                actors: [{ id: Object.keys(bible.cast)[0], x: 0, z: 0, act: 'talk', act2: 'idle', to: [0, 0], mood: 'neutral' }],
-                props: []
-              });
-            }
-          } else {
-            shots = shots.concat(d.shots);
-          }
-        }
-
-        var data = buf.getChannelData(0);
-        var sr = buf.sampleRate;
-        var totalChars = lines.join('').length;
-        function loud(t) {
-          var v = 0, a = Math.max(0, (t - 0.08) * sr | 0);
-          for (var ii = a; ii < a + 0.16 * sr; ii += 20) v += Math.abs(data[ii] || 0);
-          return v;
-        }
-        var chars = 0, startT = 0;
-        var timed = lines.map(function (line, idx) {
-          chars += line.length;
-          var end = buf.duration * chars / totalChars;
-          if (idx < lines.length - 1) {
-            var best = end;
-            for (var t = end - 0.8; t < end + 0.8; t += 0.04) {
-              if (t > startT + 0.3 && loud(t) < loud(best)) best = t;
-            }
-            end = best;
-          }
-          var found = null;
-          for (var si = 0; si < shots.length; si++) {
-            if (shots[si].i === idx) { found = shots[si]; break; }
-          }
-          var shot = Object.assign({}, found || shots[idx] || shots[shots.length - 1] || {}, { angle: idx, line: line.toLowerCase() });
-          var o = { line: line, start: startT, end: end, shot: shot };
-          startT = end;
-          return o;
-        });
-
-        plan = { bible: bible, timed: timed, buf: buf };
-        window.__BSS.setPlan(plan);
-
-        if ($('biblePreview')) $('biblePreview').classList.remove('hidden');
-        var castGrid = $('castGrid');
-        if (castGrid) {
-          castGrid.innerHTML = '';
-          Object.keys(bible.cast || {}).forEach(function (name) {
-            var c = bible.cast[name];
-            var card = document.createElement('div');
-            card.className = 'char-card';
-            card.innerHTML = '<div class="char-swatch" style="background:' + (c.shirt || '#666') + '">👤</div><div class="name">' + name + '</div><div class="meta">' +
-              (c.hat && c.hat !== 'none' ? c.hat + ' · ' : '') + 'scale ' + (c.scale || 1) + '</div>';
-            castGrid.appendChild(card);
-          });
-        }
-        var propsGrid = $('propsGrid');
-        if (propsGrid) {
-          propsGrid.innerHTML = '';
-          var propNames = Object.keys(bible.props || {});
-          if (!propNames.length) {
-            if ($('propsCard')) $('propsCard').classList.add('hidden');
-          } else {
-            if ($('propsCard')) $('propsCard').classList.remove('hidden');
-            propNames.forEach(function (name) {
-              var card = document.createElement('div');
-              card.className = 'char-card';
-              card.innerHTML = '<div class="char-swatch" style="background:#3b82f6">📦</div><div class="name">' + name + '</div>';
-              propsGrid.appendChild(card);
-            });
-          }
-        }
-        if ($('shotCount')) {
-          var sets = {};
-          timed.forEach(function (t) { sets[t.shot.set] = 1; });
-          $('shotCount').textContent = timed.length + ' lines staged across ' + Object.keys(sets).length + ' environments.';
-        }
-        if ($('bPlay')) $('bPlay').disabled = false;
-        if ($('goRender')) $('goRender').disabled = false;
-        if ($('renderHint')) $('renderHint').textContent = 'Scenes ready. Press Render when you are ready.';
-        say('Scenes ready — ' + Object.keys(bible.cast || {}).length + ' characters, ' + timed.length + ' shots.', 'success');
-        setProgress(100);
-      } catch (err) {
-        showError(err.message || String(err));
-        setProgress(0);
-      } finally {
-        setLoading(bBuild, false, '🎬 Design characters & stage shots');
-      }
-    });
-  }
-
-  // Render button — calls into module engine when available
-  var bPlay = $('bPlay');
-  if (bPlay) {
-    bPlay.addEventListener('click', async function () {
-      var p = plan || (window.__BSS && window.__BSS.getPlan && window.__BSS.getPlan());
-      if (!p) return showError('Build scenes first.');
-      clearError();
-      setLoading(bPlay, true);
-      try {
-        if (!window.__BSS_render) {
-          say('Loading 3D engine…', 'working');
-          // wait up to 15s for module to expose renderer
-          var waited = 0;
-          while (!window.__BSS_render && waited < 15000) {
-            await sleep(0.25);
-            waited += 250;
-          }
-          if (!window.__BSS_render) {
-            throw new Error('3D engine failed to load. Check your network (CDN for Three.js) and reload the page.');
-          }
-        }
-        await window.__BSS_render(p);
-      } catch (err) {
-        showError(err.message || String(err));
-        setLoading(bPlay, false, '▶️ Render video');
-        setProgress(0);
-      }
-    });
-  }
-
-  // Save / load
-  if ($('btnSave')) {
-    $('btnSave').addEventListener('click', function () {
-      var data = {
-        topic: $('topic') && $('topic').value,
-        mins: $('mins') && $('mins').value,
-        script: $('script') && $('script').value,
-        shape: $('shape') && $('shape').value,
-        step: currentStep
-      };
-      localStorage.setItem('block-story-studio', JSON.stringify(data));
-      say('Project saved to this browser.', 'success');
-    });
-  }
-  if ($('btnLoad')) {
-    $('btnLoad').addEventListener('click', function () {
-      var raw = localStorage.getItem('block-story-studio');
-      if (!raw) return showError('No saved project found.');
-      try {
-        var data = JSON.parse(raw);
-        if (data.topic && $('topic')) $('topic').value = data.topic;
-        if (data.mins && $('mins')) $('mins').value = data.mins;
-        if (data.script && $('script')) {
-          $('script').value = data.script;
-          $('script').dispatchEvent(new Event('input'));
-        }
-        if (data.shape && $('shape')) $('shape').value = data.shape;
-        if (data.step) goTo(data.step);
-        say('Project loaded.', 'success');
-      } catch (e) {
-        showError('Could not load project.');
-      }
-    });
-  }
-
-  goTo(1);
-  say('Ready', '');
-  console.log('Block Story Studio UI ready (classic script)');
-})();
-</script>
-
-<script type="importmap">
-{"imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-}}
-</script>
+<h1>Block Story Studio</h1>
+<nav id="steps"></nav>
+<div><button id="bSave">Save project</button> <button id="bLoad">Load saved</button></div>
+<input id="pw" type="password" placeholder="App password (only if you set APP_PASSWORD)">
+<section><h2>Pick an idea</h2><p>Type a theme, get 10 ideas, then tap one.</p><input id="topic" placeholder="A dragon who is scared of fire"><label>Video length in minutes <input id="mins" type="number" min="0.5" step="0.5" value="2"></label><button id="bIdeas">Suggest 10 ideas</button><div id="ideas"></div></section>
+<section><h2>Write the script</h2><p>Generate it, then edit any line you like.</p><button id="bScript">Write script</button><textarea id="script" placeholder="Your script appears here."></textarea></section>
+<section><h2>Add the voice</h2><p>Copy the script into ElevenLabs, download the audio and upload it here. For several files, name them 01, 02, 03.</p><button id="bCopy">Copy script</button><label>Voice audio <input id="audio" type="file" accept="audio/*" multiple></label><label>Music (optional) <input id="music" type="file" accept="audio/*"></label></section>
+<section><h2>Build the scenes</h2><p>The AI designs the cast and props and stages every line.</p><button id="bBuild">Build scenes</button><div id="cast"></div></section>
+<section><h2>Render</h2><p>Keep this tab visible. It takes as long as the audio.</p><label>Shape <select id="shape"><option value="p">Vertical 1080×1920</option><option value="l">Wide 1920×1080</option><option value="ps">Vertical 720×1280 (smoother)</option></select></label><button id="bPlay" disabled>Render video</button> <button id="bStop" hidden>Cancel</button><canvas id="out" width="720" height="1280"></canvas><a id="dl"></a></section>
+<div><button id="bBack">Back</button> <button id="bNext">Next</button></div>
+<div id="status" role="status"><progress id="bar" max="1" value="0" hidden></progress><div id="msg"></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-// 3D engine only — UI already works without this
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-
-const $ = id => document.getElementById(id);
-
-const gl = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-gl.shadowMap.enabled = true;
-gl.shadowMap.type = THREE.PCFSoftShadowMap;
-gl.toneMapping = THREE.ACESFilmicToneMapping;
-gl.toneMappingExposure = 1.15;
-
-const cv = $('out');
-const gctx = cv.getContext('2d');
-const cam = new THREE.PerspectiveCamera(45, 9 / 16, 0.1, 500);
-
-const mats = {};
-const mat = c => mats[c] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.72, metalness: 0.05 });
-const geo = {
-  box: new THREE.BoxGeometry(1, 1, 1),
-  ball: new THREE.SphereGeometry(0.5, 16, 12),
-  cone: new THREE.ConeGeometry(0.5, 1, 12),
-  cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 12)
-};
-const rb = {};
-const round = (w, h, d) => rb[[w, h, d]] ??= new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.16);
-
-function mesh(p, shape, x, y, z, w, h, d, c) {
-  const soft = (shape === 'box' || !geo[shape]) && Math.min(w, h, d) > 0.25 && Math.max(w, h, d) < 12;
-  const m = new THREE.Mesh(soft ? round(w, h, d) : geo[shape] || geo.box, mat(c));
-  m.position.set(x, y, z);
-  if (!soft) m.scale.set(w, h, d);
-  m.castShadow = m.receiveShadow = true;
-  p.add(m);
-  return m;
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+const $=id=>document.getElementById(id), say=t=>$('msg').textContent=t, sleep=s=>new Promise(r=>setTimeout(r,s*1000));
+async function ai(task,input){
+  for(let n=0;n<8;n++){
+    const r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task,input,password:$('pw').value})});
+    const d=await r.json().catch(()=>({error:'Server error '+r.status}));
+    if(r.ok)return d;
+    if(r.status!==429||n===7)throw Error(d.error);
+    say(`Groq rate limit. Waiting ${d.wait}s.`);await sleep(d.wait);
+  }
 }
 
-function person(c = {}) {
-  const G = new THREE.Group();
-  const skin = c.skin || '#f1c27d', shirt = c.shirt || '#c44', pants = c.pants || '#334';
-  const joint = (p, x, y, z = 0) => { const j = new THREE.Group(); j.position.set(x, y, z); p.add(j); return j; };
-  const limb = (p, x, y, w, top, bottom, end) => {
-    const u = joint(p, x, y);
-    mesh(u, 'box', 0, -0.45, 0, w, 1, 0.8, top);
-    u.low = joint(u, 0, -0.9);
-    mesh(u.low, 'box', 0, -0.45, 0, w * 0.95, 0.95, 0.76, bottom);
-    mesh(u.low, 'box', 0, -0.95, end?.15 || 0, w, end?.3 || 0.4, end ? 1.05 : 0.7, end || skin);
-    return u;
-  };
-  const B = G.body = joint(G, 0, 1.8);
-  G.legs = [-0.45, 0.45].map(x => limb(G, x, 1.85, 0.85, pants, pants, '#222'));
-  mesh(B, 'box', 0, 0.95, 0, 1.9, 1.9, 1, shirt);
-  mesh(B, 'box', 0, 0.1, 0, 1.95, 0.25, 1.05, '#3a2a20');
-  G.arms = [-1.32, 1.32].map(x => limb(B, x, 1.75, 0.7, shirt, skin));
-  const H = G.head = joint(B, 0, 1.9);
-  mesh(H, 'box', 0, 0.7, 0, 1.3, 1.3, 1.2, skin);
-  mesh(H, 'box', 0, 1.4, -0.08, 1.45, 0.35, 1.4, c.hair || '#532');
-  mesh(H, 'box', 0, 0.85, -0.62, 1.4, 1, 0.25, c.hair || '#532');
-  if (c.hat === 'cap') mesh(H, 'box', 0, 1.62, 0.3, 1.4, 0.3, 1.6, '#26c');
-  if (c.hat === 'crown') mesh(H, 'cyl', 0, 1.8, 0, 1.1, 0.5, 1.1, '#fc3');
-  if (c.hat === 'tall') mesh(H, 'cyl', 0, 2.2, 0, 1, 1.4, 1, '#222');
-  G.eyes = [-0.28, 0.28].map(x => mesh(H, 'box', x, 0.85, 0.62, 0.18, 0.24, 0.06, '#111'));
-  G.brows = [-0.28, 0.28].map(x => mesh(H, 'box', x, 1.13, 0.63, 0.38, 0.09, 0.05, '#2a1a10'));
-  G.mouth = mesh(H, 'box', 0, 0.35, 0.62, 0.5, 0.1, 0.06, '#611');
-  G.scale.setScalar(c.scale || 1);
-  return G;
+const secs=[...document.querySelectorAll('section')];let step=0;
+const go=i=>{step=Math.max(0,Math.min(i,secs.length-1));secs.forEach((x,j)=>x.hidden=j!==step);[...$('steps').children].forEach((x,j)=>j===step?x.setAttribute('aria-current','step'):x.removeAttribute('aria-current'));$('bBack').disabled=!step;$('bNext').disabled=step===secs.length-1};
+['Idea','Script','Voice','Scenes','Render'].forEach((n,i)=>{const b=document.createElement('button');b.textContent=`${i+1}. ${n}`;b.onclick=()=>go(i);$('steps').append(b)});
+$('bBack').onclick=()=>go(step-1);$('bNext').onclick=()=>go(step+1);go(0);
+let ideas=[],saved=null;
+function showIdeas(){$('ideas').replaceChildren(...ideas.map((i,n)=>{const b=document.createElement('button'),h=document.createElement('strong'),p=document.createElement('div'),v=`${i.title}: ${i.premise}`;h.textContent=`${n+1}. ${i.title}`;p.textContent=i.premise;b.append(h,p);b.setAttribute('aria-pressed',String($('topic').value===v));b.onclick=()=>{$('topic').value=v;showIdeas();say('Idea selected. Press Next to write the script.')};return b}))}
+function showCast(bible,n){const chip=(t,c)=>{const e=document.createElement('span');e.className='chip';e.textContent=t;e.style.borderLeftColor=c;return e};
+  $('cast').replaceChildren(`${n} scenes staged. Cast and props:`,document.createElement('br'),...Object.entries(bible.cast||{}).map(([k,c])=>chip(k,c.shirt||'#c44')),...Object.entries(bible.props||{}).map(([k,b])=>chip('Prop: '+k,b[0]?.[7]||'#888')))}
+const snapshot=()=>({topic:$('topic').value,mins:$('mins').value,script:$('script').value,shape:$('shape').value,ideas,saved});
+$('bSave').onclick=()=>{try{localStorage.setItem('bss',JSON.stringify(snapshot()));say('Project saved in this browser. Audio files are not saved.')}catch{say('Could not save. Browser storage is full or blocked.')}};
+$('bLoad').onclick=()=>{try{const d=JSON.parse(localStorage.getItem('bss'));if(!d)return say('No saved project in this browser yet.');for(const k of ['topic','mins','script','shape'])$(k).value=d[k];ideas=d.ideas||[];saved=d.saved;plan=null;$('bPlay').disabled=true;showIdeas();if(saved)showCast(saved.bible,saved.shots.length);say('Loaded. Upload the audio again, then press Build scenes.')}catch{say('The saved project could not be read.')}};
+const explain=m=>/fetch|network/i.test(m)?'Cannot reach the server. Check your connection and that the site is deployed on Vercel.':/api key|401/i.test(m)&&!/password/i.test(m)?'Groq rejected the key. Check GROQ_API_KEY in Vercel, then redeploy.':/rate limit|429/i.test(m)?'Groq limit reached. Wait a while or make the video shorter.':/decode/i.test(m)?'That audio file could not be read. Try an MP3 or WAV.':m;
+const run=(id,label,fn)=>$(id).onclick=async()=>{$(id).disabled=true;say(label);try{await fn();say('Done.')}catch(e){say(explain(e.message))}$(id).disabled=false};
+run('bIdeas','Thinking of ideas…',async()=>{ideas=(await ai('ideas',$('topic').value||'anything')).ideas;showIdeas()});
+run('bScript','Writing the script…',async()=>{if(!$('topic').value)throw Error('Pick or type an idea first (step 1).');plan=null;$('bPlay').disabled=true;const words=Math.round((+$('mins').value||2)*170),parts=Math.ceil(words/500);let out='';
+  for(let i=1;i<=parts;i++){say(`Writing part ${i} of ${parts}…`);out+=(await ai('script',JSON.stringify({idea:$('topic').value,part:i,parts,words:Math.round(words/parts),soFar:out.slice(-4000)}))).script+'\n\n';$('script').value=out}});
+$('bCopy').onclick=()=>navigator.clipboard.writeText($('script').value).then(()=>say('Script copied.'));
+
+// scene engine
+const gl=new THREE.WebGLRenderer({antialias:true});gl.shadowMap.enabled=true;gl.shadowMap.type=THREE.PCFSoftShadowMap;gl.toneMapping=THREE.ACESFilmicToneMapping;gl.toneMappingExposure=1.18;
+const cv=$('out'),g=cv.getContext('2d'),cam=new THREE.PerspectiveCamera(45,9/16,.1,500);
+const mats={},mat=c=>mats[c]??=new THREE.MeshStandardMaterial({color:c,roughness:.75});
+const geo={box:new THREE.BoxGeometry(1,1,1),ball:new THREE.SphereGeometry(.5,16,12),cone:new THREE.ConeGeometry(.5,1,12),cyl:new THREE.CylinderGeometry(.5,.5,1,12)};
+const rb={},round=(w,h,d)=>rb[[w,h,d]]??=new RoundedBoxGeometry(w,h,d,2,Math.min(w,h,d)*.16);
+function mesh(p,shape,x,y,z,w,h,d,c){const soft=(shape==='box'||!geo[shape])&&Math.min(w,h,d)>.25&&Math.max(w,h,d)<12;const m=new THREE.Mesh(soft?round(w,h,d):geo[shape]||geo.box,mat(c));m.position.set(x,y,z);if(!soft)m.scale.set(w,h,d);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+function person(c={}){
+  const G=new THREE.Group(),skin=c.skin||'#f1c27d',shirt=c.shirt||'#c44',pants=c.pants||'#334';
+  const joint=(p,x,y,z=0)=>{const j=new THREE.Group();j.position.set(x,y,z);p.add(j);return j};
+  const limb=(p,x,y,w,top,bottom,end)=>{const u=joint(p,x,y);mesh(u,'box',0,-.45,0,w,1,.8,top);u.low=joint(u,0,-.9);mesh(u.low,'box',0,-.45,0,w*.95,.95,.76,bottom);mesh(u.low,'box',0,-.95,end?.15:0,w,end?.3:.4,end?1.05:.7,end||skin);return u};
+  const B=G.body=joint(G,0,1.8);
+  G.legs=[-.45,.45].map(x=>limb(G,x,1.85,.85,pants,pants,'#222'));
+  mesh(B,'box',0,.95,0,1.9,1.9,1,shirt);mesh(B,'box',0,.1,0,1.95,.25,1.05,'#3a2a20');
+  G.arms=[-1.32,1.32].map(x=>limb(B,x,1.75,.7,shirt,skin));
+  const H=G.head=joint(B,0,1.9);
+  mesh(H,'box',0,.7,0,1.3,1.3,1.2,skin);mesh(H,'box',0,1.4,-.08,1.45,.35,1.4,c.hair||'#532');mesh(H,'box',0,.85,-.62,1.4,1,.25,c.hair||'#532');
+  if(c.hat==='cap')mesh(H,'box',0,1.62,.3,1.4,.3,1.6,'#26c');
+  if(c.hat==='crown')mesh(H,'cyl',0,1.8,0,1.1,.5,1.1,'#fc3');
+  if(c.hat==='tall')mesh(H,'cyl',0,2.2,0,1,1.4,1,'#222');
+  G.eyes=[-.28,.28].map(x=>mesh(H,'box',x,.85,.62,.18,.24,.06,'#111'));
+  G.brows=[-.28,.28].map(x=>mesh(H,'box',x,1.13,.63,.38,.09,.05,'#2a1a10'));
+  G.mouth=mesh(H,'box',0,.35,.62,.5,.1,.06,'#611');
+  G.corners=[-.31,.31].map(x=>mesh(H,'box',x,.35,.63,.12,.1,.05,'#611'));
+  G.icon=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthTest:false}));G.icon.position.y=6.6;G.icon.scale.set(1.6,1.6,1);G.icon.visible=false;G.add(G.icon);
+  G.scale.setScalar(c.scale||1);return G;
 }
-
-const WORDS = [
-  ['run', /\b(ran|run|runs|running|chase|race|rush)/],
-  ['walk', /\b(walk|went|goes|come|came|leave|follow)/],
-  ['jump', /\b(jump|hop|leap|bounce)/],
-  ['dance', /\b(dance|sing|party|play)/],
-  ['cry', /\b(cry|cried|tear|sad|sob|lost)/],
-  ['laugh', /\b(laugh|giggle|funny|teas)/],
-  ['think', /\b(think|wonder|know|why|how|understood)/],
-  ['surprised', /\b(boom|suddenly|then came|what|gasp|appear|weird)/],
-  ['scared', /\b(scare|afraid|monster|dark|hide|danger|never)/],
-  ['point', /\b(look|see|there|that)/],
-  ['cheer', /\b(win|won|yay|hooray|save|finally)/],
-  ['wave', /\b(wave|hello|bye)/],
-  ['sleep', /\b(sleep|asleep|dream|lazy|rest)/],
-  ['sit', /\b(sit|sat)\b/],
-  ['fall', /\b(fell|fall|trip|crash|faint)/],
-  ['push', /\b(push|pull|lift|carry|grab|hold)/],
-  ['hug', /\b(hug|love)/],
-  ['clap', /\b(clap|great|amazing)/]
-];
-
-const lerpA = (o, x, y = 0, z = 0, r = 0.22) => {
-  o.rotation.x += (x - o.rotation.x) * r;
-  o.rotation.y += (y - o.rotation.y) * r;
-  o.rotation.z += (z - o.rotation.z) * r;
-};
-
-const GROUND = {
-  town: '#9a9486', forest: '#3f7d3a', desert: '#d9b56c', snow: '#eef3f8',
-  beach: '#e6d29a', city: '#555a63', room: '#a9774f', space: '#44414f', volcano: '#3a2b2a'
-};
-const rand = n => { const v = Math.sin(n * 91.7) * 43758.5; return v - Math.floor(v); };
-
-function build(s, bible) {
-  const S = new THREE.Scene();
-  const night = s.time === 'night' || s.set === 'space';
-  const sky = night ? '#0b1030' : s.time === 'dusk' ? '#e98a5a' : '#8fd0f5';
-  S.background = new THREE.Color(sky);
-  S.fog = new THREE.Fog(sky, 40, 120);
-  S.add(new THREE.HemisphereLight('#fff', '#665', night ? 0.8 : 1.8));
-  const sun = new THREE.DirectionalLight(s.time === 'dusk' ? '#ffb070' : '#fff', night ? 0.6 : 2);
-  sun.position.set(10, 20, 15);
-  sun.castShadow = true;
-  S.add(sun);
-  mesh(S, 'box', 0, -0.5, 0, 200, 1, 200, GROUND[s.set] || GROUND.town);
-  if (s.set !== 'room') {
-    for (let i = 0; i < 20; i++) {
-      const x = (i % 2 ? 1 : -1) * (11 + rand(i) * 14);
-      const z = 4 - rand(i + 40) * 45;
-      const h = 4 + rand(i + 7) * 8;
-      if (s.set === 'forest' || s.set === 'snow') {
-        mesh(S, 'cyl', x, h / 4, z, 1, h / 2, 1, '#6b4a2b');
-        mesh(S, 'cone', x, h * 0.8, z, 5, h, 5, s.set === 'snow' ? '#cfe8df' : '#2f6b34');
-      } else if (s.set === 'town') {
-        mesh(S, 'box', x, h / 3, z, 5, h / 1.5, 5, ['#e8d8b8', '#c96f5a', '#8fa9c4'][i % 3]);
-        mesh(S, 'cone', x, h * 0.83, z, 7, h / 3, 7, '#8a3b2e');
-      } else if (s.set === 'city') {
-        mesh(S, 'box', x, h, z, 5, h * 2, 5, ['#778', '#9ab', '#566'][i % 3]);
-      }
-    }
+const icons={},icon=ch=>icons[ch]??=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.font='900 100px system-ui';x.textAlign='center';x.textBaseline='middle';x.lineWidth=14;x.strokeStyle='#000';x.strokeText(ch,64,68);x.fillStyle='#ffd633';x.fillText(ch,64,68);return new THREE.CanvasTexture(c)})();
+const WORDS=[['run',/\b(ran|run|runs|running|chase|race|rush)/],['walk',/\b(walk|went|goes|come|came|leave|follow)/],['jump',/\b(jump|hop|leap|bounce)/],['dance',/\b(dance|sing|party|play)/],['cry',/\b(cry|cried|tear|sad|sob|lost)/],['laugh',/\b(laugh|giggle|funny|teas)/],['think',/\b(think|wonder|know|why|how|understood)/],['surprised',/\b(boom|suddenly|then came|what|gasp|appear|weird)/],['scared',/\b(scare|afraid|monster|dark|hide|danger|never)/],['point',/\b(look|see|there|that)/],['cheer',/\b(win|won|yay|hooray|save|finally)/],['wave',/\b(wave|hello|bye)/],['sleep',/\b(sleep|asleep|dream|lazy|rest)/],['sit',/\b(sit|sat)\b/],['fall',/\b(fell|fall|trip|crash|faint)/],['push',/\b(push|pull|lift|carry|grab|hold)/],['hug',/\b(hug|love)/],['clap',/\b(clap|great|amazing)/]];
+const lerpA=(o,x,y=0,z=0,r=.22)=>{o.rotation.x+=(x-o.rotation.x)*r;o.rotation.y+=(y-o.rotation.y)*r;o.rotation.z+=(z-o.rotation.z)*r};
+const GROUND={town:'#9a9486',forest:'#3f7d3a',desert:'#d9b56c',snow:'#eef3f8',beach:'#e6d29a',city:'#555a63',room:'#a9774f',space:'#44414f',volcano:'#3a2b2a'};
+const rand=n=>{const v=Math.sin(n*91.7)*43758.5;return v-Math.floor(v)};
+function decorate(S,s){
+  const at=(x,z,list)=>{const G=new THREE.Group();G.position.set(x,0,z);for(const b of list)mesh(G,...b);S.add(G)};
+  if(s.set==='room'){
+    for(let i=-11;i<12;i+=2)mesh(S,'box',i,.02,-2,1.9,.05,16,i%4?'#96693f':'#b07f52');
+    mesh(S,'cyl',0,.08,0,10,.1,10,'#b8444f');
+    at(-8,-7,[['box',0,3,0,4,6,1.4,'#6b4a2b'],...[1,2.6,4.2].flatMap(y=>[0,1,2,3,4].map(i=>['box',-1.4+i*.7,y,.7,.5,1.2,.3,['#c44','#48a','#5a4','#da3','#85a'][i]]))]);
+    at(8,-4,[['cyl',0,2,0,.3,4,.3,'#444'],['cone',0,4.4,0,2.4,1.6,2.4,'#ffd98a']]);
+    at(3,-9.3,[['box',0,8,0,4,3,.2,'#5a3a22'],['box',0,8,.15,3.4,2.4,.1,'#7fc0e8']]);return}
+  if(s.set==='space'){for(let i=0;i<25;i++)at(rand(i+60)*40-20,4-rand(i+61)*30,[['ball',0,0,0,1+rand(i)*3,.6,1+rand(i)*2,'#2e2c36']]);return}
+  const green=s.set==='forest'||s.set==='town';
+  for(let i=0;i<110;i++){const x=(rand(i+20)-.5)*44,z=9-rand(i+21)*40;if(Math.abs(x)<9&&z>-9)continue;
+    if(green)at(x,z,i%4?[['cone',0,.4,0,.5,.8,.5,'#4f9a45'],['cone',.35,.3,.1,.4,.6,.4,'#63ad52']]:[['cyl',0,.35,0,.1,.7,.1,'#3d7a35'],['ball',0,.8,0,.45,.35,.45,['#f66','#fd4','#fff','#c7f'][i/4%4|0]]]);
+    else at(x,z,[['ball',0,.1,0,.4+rand(i),.3+rand(i+2)*.5,.5+rand(i),s.set==='snow'?'#fff':'#8b8177']])}
+  for(let i=0;i<9;i++)at(-60+i*15,-85-rand(i)*10,[['cone',0,9,0,24,18+rand(i+3)*14,20,s.set==='desert'?'#c99a63':s.set==='snow'?'#b8cbe0':'#6d8f86']]);
+  if(s.set==='town'||s.set==='city'){
+    mesh(S,'box',0,.04,-10,60,.08,4,'#4b4e55');for(let x=-28;x<30;x+=4)mesh(S,'box',x,.1,-10,1.8,.03,.25,'#f4e7a0');
+    for(const x of [-12,-4,4,12])at(x,-19-(x%8?2:0),[['box',0,3.5,0,6,7,5,['#e9d3a1','#d9806b','#9cc4a8','#a7b6e0'][(x+12)/8|0]],['cone',0,8.8,0,8.5,3.6,7.5,'#8a3b2e'],['box',0,1.6,2.55,1.5,3.2,.2,'#6b4a2b'],['ball',.45,1.6,2.7,.18,.18,.18,'#fd5'],...[-2,2].flatMap(a=>[2.4,5.2].flatMap(y=>[['box',a,y,2.55,1.4,1.4,.15,'#fff'],['box',a,y,2.65,1.1,1.1,.1,s.time==='night'?'#ffd86b':'#6fb4e0']])),['box',2,8.6,0,.8,2.6,.8,'#7a5a50']]);
+    for(const x of [-10,10])at(x,-7,[['cyl',0,3,0,.25,6,.25,'#333'],['ball',0,6.2,0,.9,.9,.9,'#ffe9a0']]);
+    at(-10,-2,[['box',0,1,0,3,.3,1.2,'#9a6a3f'],['box',0,1.9,-.55,3,1,.2,'#9a6a3f'],['box',-1.2,.5,0,.3,1,1,'#333'],['box',1.2,.5,0,.3,1,1,'#333']]);
   }
-  if (s.set === 'beach') mesh(S, 'box', 0, 0, -40, 200, 0.3, 50, '#2b8fc4');
-  if (s.set === 'volcano') {
-    mesh(S, 'cone', 0, 12, -50, 50, 26, 50, '#4a302a');
-    mesh(S, 'ball', 0, 25, -50, 8, 4, 8, '#ff6a1a');
+  if(green)for(let x=-18;x<=18;x+=2)at(x,-13,[['box',0,.9,0,.35,1.8,.3,'#f1ead8'],['box',1,1.2,0,2,.25,.15,'#f1ead8']]);
+}
+function build(s,bible){
+  const S=new THREE.Scene(),night=s.time==='night'||s.set==='space';
+  const sky=night?'#0b1030':s.time==='dusk'?'#e98a5a':'#8fd0f5';
+  S.background=new THREE.Color(sky);S.fog=new THREE.Fog(sky,40,120);
+  S.add(new THREE.HemisphereLight('#fff','#665',night?.8:1.8));
+  const sun=new THREE.DirectionalLight(s.time==='dusk'?'#ffb070':'#fff',night?.6:2);sun.position.set(10,20,15);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0005;sun.shadow.normalBias=.05;
+  Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20});S.add(sun);
+  const rim=new THREE.DirectionalLight(night?'#7f9cff':'#ffe6c4',night?1.2:.7);rim.position.set(-12,8,-14);S.add(rim);
+  mesh(S,'box',0,-.5,0,200,1,200,GROUND[s.set]||GROUND.town);
+  if(s.set!=='room'){
+    for(let i=0;i<140;i++)mesh(S,'box',rand(i+3)*50-25,.03,6-rand(i+9)*45,.2+rand(i)*.6,.06,.2+rand(i+1)*.6,s.set==='snow'?'#cbd8e6':s.set==='forest'?'#57984a':'#8d8578');
+    for(let i=0;i<30;i++){const m=mesh(S,'ball',rand(i+11)*100-50,night?14+rand(i+5)*40:22+rand(i+5)*10,-55-rand(i)*15,night?.25:6,night?.25:2,night?.25:3,'#ffffff');m.castShadow=m.receiveShadow=false;if(!night&&i>8)m.visible=false}
   }
-  S.actors = (s.actors || []).map((a, n) => {
-    const p = person(bible.cast?.[a.id]);
-    const spread = (n - ((s.actors.length - 1) / 2)) * 3;
-    a.x = Math.max(spread - 1, Math.min(a.x || 0, spread + 1));
-    p.position.set(a.x, 0, a.z || 0);
-    S.add(p);
-    return [p, a];
-  });
-  S.props = (s.props || []).map(q => {
-    const G = new THREE.Group();
-    for (const b of bible.props?.[q.id] || []) mesh(G, ...b);
-    G.position.set(q.x || 0, 0, q.z || 0);
-    G.scale.setScalar(q.scale || 1);
-    S.add(G);
-    return [G, q];
-  });
+  if(s.set==='room'){mesh(S,'box',0,7,-10,24,14,1,'#d8c3a5');mesh(S,'box',-4,8,-9.4,4,4,.2,sky);mesh(S,'box',6,1,-7,6,2,4,'#7a4a8a')}
+  else for(let i=0;i<24;i++){
+    const x=(i%2?1:-1)*(11+rand(i)*14),z=4-rand(i+40)*45,h=4+rand(i+7)*8;
+    if(s.set==='forest'||s.set==='snow'){mesh(S,'cyl',x,h/4,z,1,h/2,1,'#6b4a2b');mesh(S,'cone',x,h*.8,z,5,h,5,s.set==='snow'?'#cfe8df':'#2f6b34')}
+    else if(s.set==='town'){mesh(S,'box',x,h/3,z,5,h/1.5,5,['#e8d8b8','#c96f5a','#8fa9c4'][i%3]);mesh(S,'cone',x,h*.83,z,7,h/3,7,'#8a3b2e')}
+    else if(s.set==='city')mesh(S,'box',x,h,z,5,h*2,5,['#778','#9ab','#566'][i%3]);
+    else if(s.set==='desert'){mesh(S,'cyl',x,h/3,z,1,h/1.5,1,'#3d7a45');mesh(S,'box',x,h/3,z,3,.7,.7,'#3d7a45')}
+    else mesh(S,'ball',x,0,z,4,h/2,4,'#77706a');
+  }
+  if(s.set==='beach')mesh(S,'box',0,0,-40,200,.3,50,'#2b8fc4');
+  if(s.set==='volcano'){mesh(S,'cone',0,12,-50,50,26,50,'#4a302a');mesh(S,'ball',0,25,-50,8,4,8,'#ff6a1a')}
+  decorate(S,s);
+  S.actors=(s.actors||[]).map((a,n)=>{const p=person(bible.cast?.[a.id]);a.x=Math.max((n-(s.actors.length-1)/2)*3-1,Math.min(a.x||0,(n-(s.actors.length-1)/2)*3+1));p.position.set(a.x,0,a.z||0);S.add(p);return[p,a]});
+  S.props=(s.props||[]).map(q=>{const G=new THREE.Group();for(const b of bible.props?.[q.id]||[])mesh(G,...b);G.position.set(q.x||0,0,q.z||0);G.scale.setScalar(q.scale||1);S.add(G);return[G,q]});
+  if(s.weather==='rain'||s.weather==='snow'){S.drops=new THREE.Group();const r=s.weather==='rain';for(let i=0;i<350;i++)mesh(S.drops,'box',rand(i)*30-15,rand(i+1)*20,rand(i+2)*30-20,.05,r?.7:.12,.05,r?'#bde':'#fff').castShadow=false;S.add(S.drops)}
   return S;
 }
-
-function pose(S, s, t, k) {
-  const ease = v => v * v * (3 - 2 * v);
-  S.actors.forEach(([p, a], n) => {
-    let act = a.act2 && k > 0.5 ? a.act2 : a.act || 'idle';
-    const found = WORDS.find(([, re]) => re.test(s.line || ''))?.[0];
-    if (n === 0 && found && (act === 'idle' || act === 'talk')) act = found;
-    if (n > 0 && act === 'idle') act = ['nod', 'think', 'talk', 'clap'][(s.angle + n) % 4];
-    let x0 = a.x || 0, z0 = a.z || 0;
-    let [x1, z1] = a.to || [x0, z0];
-    if ((act === 'walk' || act === 'run') && !a.to) { x0 += x0 < 0 ? -6 : 6; x1 = a.x || 0; }
-    const speed = act === 'run' ? 1.6 : 1;
-    const m = ease(Math.min(k * speed, 1));
-    const x = x0 + (x1 - x0) * m, z = z0 + (z1 - z0) * m;
-    const moving = Math.hypot(x1 - x0, z1 - z0) > 0.3 && k * speed < 1;
-    const w = Math.sin(t * (act === 'run' ? 13 : 8) + n);
-    const b = Math.sin(t * 2.5 + n * 2);
-    let y = 0, roll = 0, lean = 0;
-    let aL = [0, 0, -0.06], aR = [0, 0, 0.06], eL = -0.15, eR = -0.15, lL = 0, lR = 0, kL = 0, kR = 0;
-    let hx = b * 0.03, hy = Math.sin(t * 0.9 + n * 3) * 0.2, hz = 0;
-    let yaw = S.actors.length > 1 ? Math.max(-0.7, Math.min(0.7, (S.actors[n ? 0 : 1][0].position.x - x) * 0.15)) : 0;
-    switch (act) {
-      case 'talk': aL = [-0.4 + w * 0.2, 0, -0.3]; aR = [-0.7 - b * 0.5, 0, 0.3]; eL = -0.8; eR = -1 + w * 0.3; break;
-      case 'wave': aR = [0, 0, 2.5 + w * 0.35]; eR = 0; break;
-      case 'cheer': aL = [0, 0, -2.6]; aR = [0, 0, 2.6]; y = Math.abs(w) * 0.7; break;
-      case 'jump': y = Math.abs(Math.sin(t * 5)) * 2; aL = [-2.4, 0, -0.3]; aR = [-2.4, 0, 0.3]; break;
-      case 'dance': aL = [0, 0, -1.6 - w]; aR = [0, 0, 1.6 - w]; y = Math.abs(w) * 0.3; break;
-      case 'cry': aL = [-1.3, 0, 0.25]; aR = [-1.3, 0, -0.25]; eL = eR = -1.9; lean = 0.2; break;
-      case 'laugh': lean = -0.15; aL = [-0.5, 0, -0.2]; aR = [-0.5, 0, 0.2]; eL = eR = -1.3; break;
-      case 'think': aR = [-0.9, 0, -0.25]; eR = -1.9; break;
-      case 'surprised': case 'scared': lean = -0.18; aL = [-1.6, 0, -0.5]; aR = [-1.6, 0, 0.5]; eL = eR = -1.2; break;
-      case 'point': aR = [-1.55, 0, 0.1]; eR = 0; break;
-      case 'clap': aL = [-1.2, 0, 0.25 + w * 0.2]; aR = [-1.2, 0, -0.25 - w * 0.2]; break;
-      case 'nod': hx = Math.max(0, w) * 0.3; break;
-      case 'sit': y = -0.9; lL = lR = -1.55; kL = kR = 1.55; break;
-      case 'fly': y = 2 + b * 0.5; lean = 0.5; aL = [0, 0, -1.5]; aR = [0, 0, 1.5]; break;
-      case 'fall': y = Math.min(0, -k * 3); roll = k * 1.5; break;
-      default:
-        if (moving) {
-          aL = [w * 0.6, 0, -0.15]; aR = [-w * 0.6, 0, 0.15];
-          lL = -w * 0.5; lR = w * 0.5;
-        }
+function pose(S,s,t,k){
+  const ease=v=>v*v*(3-2*v);
+  S.actors.forEach(([p,a],n)=>{
+    let act=a.act2&&k>.5?a.act2:a.act||'idle';
+    const found=WORDS.find(([,re])=>re.test(s.line))?.[0];
+    if(n===0&&found&&(act==='idle'||act==='talk'))act=found;
+    if(n>0&&act==='idle')act=['nod','think','talk','clap'][(s.angle+n)%4];
+    let x0=a.x||0,z0=a.z||0,[x1,z1]=a.to||[x0,z0];
+    if((act==='walk'||act==='run')&&!a.to){x0+=x0<0?-6:6;x1=a.x||0}
+    const speed=act==='run'?1.6:1,m=ease(Math.min(k*speed,1)),x=x0+(x1-x0)*m,z=z0+(z1-z0)*m,moving=Math.hypot(x1-x0,z1-z0)>.3&&k*speed<1;
+    const w=Math.sin(t*(act==='run'?13:8)+n),b=Math.sin(t*2.5+n*2);
+    let y=0,roll=0,lean=0,aL=[0,0,-.06],aR=[0,0,.06],eL=-.15,eR=-.15,lL=0,lR=0,kL=0,kR=0,hx=b*.03,hy=Math.sin(t*.9+n*3)*.2,hz=0;
+    let yaw=S.actors.length>1?Math.max(-.7,Math.min(.7,(S.actors[n?0:1][0].position.x-x)*.15)):0;
+    switch(act){
+      case'talk':aL=[-.4+w*.2,0,-.3];aR=[-.7-b*.5,0,.3];eL=-.8;eR=-1+w*.3;hx=w*.06;break;
+      case'wave':aR=[0,0,2.5];eR=0;aR[2]+=w*.35;hz=.12;break;
+      case'cheer':aL=[0,0,-2.6+w*.2];aR=[0,0,2.6-w*.2];y=Math.abs(w)*.7;kL=kR=Math.max(0,-w)*.6;break;
+      case'jump':y=Math.abs(Math.sin(t*5))*2;aL=[-2.4,0,-.3];aR=[-2.4,0,.3];lL=lR=-y*.25;kL=kR=y*.6;break;
+      case'dance':roll=Math.sin(t*6)*.18;aL=[0,0,-1.6-w];aR=[0,0,1.6-w];eL=eR=-.9;y=Math.abs(w)*.3;yaw=Math.sin(t*3)*.7;kL=Math.max(0,w);kR=Math.max(0,-w);break;
+      case'cry':aL=[-1.3,0,.25];aR=[-1.3,0,-.25];eL=eR=-1.9;hx=.35+w*.04;lean=.2;break;
+      case'laugh':lean=-.15+w*.1;hx=-.25;aL=[-.5,0,-.2];aR=[-.5,0,.2];eL=eR=-1.3;y=Math.abs(w)*.15;break;
+      case'think':aR=[-.9,0,-.25];eR=-1.9;aL=[-.5,0,.5];eL=-1.4;hz=.18;break;
+      case'surprised':case'scared':lean=-.18;aL=[-1.6,0,-.5];aR=[-1.6,0,.5];eL=eR=-1.2;y=Math.max(0,1-k*5);if(act==='scared'){roll=Math.sin(t*40)*.025;kL=kR=.35}break;
+      case'point':aR=[-1.55,0,.1];eR=0;aL=[0,0,-.3];lean=.1;break;
+      case'clap':aL=[-1.2,0,.25+w*.2];aR=[-1.2,0,-.25-w*.2];eL=eR=-.6;break;
+      case'nod':hx=Math.max(0,w)*.3;hy=0;break;
+      case'shake':hy=w*.5;break;
+      case'push':lean=.35;aL=aR=[-1.7,0,0];eL=eR=-.2;lL=-.5;kL=.6;lR=.4;break;
+      case'hug':aL=[-1.5,0,.6];aR=[-1.5,0,-.6];lean=.15;break;
+      case'sit':y=-.9;lL=lR=-1.55;kL=kR=1.55;aL=aR=[-.5,0,0];break;
+      case'kneel':y=-.9;lL=-1.5;kL=1.5;kR=1.6;lean=.15;break;
+      case'sleep':y=-.9;lL=lR=-1.55;kL=kR=1.3;lean=.25;hz=.35;hx=.25;break;
+      case'fly':y=2+b*.5;lean=.5;aL=[0,0,-1.5];aR=[0,0,1.5];lL=lR=.5;break;
     }
-    p.position.set(x, y, z);
-    p.rotation.set(lean, yaw, roll);
-    if (p.head) lerpA(p.head, hx, hy, hz);
-    if (p.arms) {
-      lerpA(p.arms[0], aL[0], aL[1], aL[2]);
-      if (p.arms[0].low) lerpA(p.arms[0].low, eL, 0, 0);
-      lerpA(p.arms[1], aR[0], aR[1], aR[2]);
-      if (p.arms[1].low) lerpA(p.arms[1].low, eR, 0, 0);
-    }
-    if (p.legs) {
-      lerpA(p.legs[0], lL, 0, 0);
-      if (p.legs[0].low) lerpA(p.legs[0].low, kL, 0, 0);
-      lerpA(p.legs[1], lR, 0, 0);
-      if (p.legs[1].low) lerpA(p.legs[1].low, kR, 0, 0);
-    }
+    if(moving){const f=act==='run'?1.1:.65;yaw=Math.atan2(x1-x0,z1-z0);lL=w*f;lR=-w*f;kL=Math.max(0,-w)*f*1.4;kR=Math.max(0,w)*f*1.4;aL=[-w*f,0,-.1];aR=[w*f,0,.1];eL=eR=act==='run'?-1.5:-.4;lean=act==='run'?.3:.06;y=Math.abs(Math.cos(t*(act==='run'?13:8)+n))*(act==='run'?.4:.15)}
+    const fall=act==='fall'?Math.min(k*3,1)**2:0;
+    p.position.set(x,y*p.scale.y+fall*.6,z);lerpA(p,-fall*1.5,yaw,roll,.18);
+    lerpA(p.body,lean,0,0);p.body.scale.y=1+b*.012;lerpA(p.head,hx,hy,hz);
+    [[p.arms[0],aL,eL],[p.arms[1],aR,eR]].forEach(([j,r,e])=>{lerpA(j,...r);lerpA(j.low,e)});
+    [[p.legs[0],lL,kL],[p.legs[1],lR,kR]].forEach(([j,r,e])=>{lerpA(j,r);lerpA(j.low,e)});
+    const scared=act==='scared'||act==='surprised'||a.mood==='scared',happy=a.mood==='happy'||act==='laugh'||act==='cheer';
+    p.mouth.scale.set(scared?.6:happy?1.4:1,act==='talk'||act==='laugh'?1+Math.abs(Math.sin(t*13))*3:scared?4:1,1);
+    p.eyes.forEach(e=>e.scale.set(scared?1.4:1,act==='sleep'||t%3<.12?.15:scared?1.4:1,1));
+    p.brows.forEach((e,i)=>{e.rotation.z=(a.mood==='angry'?-.4:a.mood==='sad'||act==='cry'?.35:0)*(i?-1:1);e.position.y=scared?1.25:1.13});
+    const sad=a.mood==='sad'||act==='cry';p.corners.forEach(c=>{c.visible=happy||sad||a.mood==='angry';c.position.y=happy?.46:.25});
+    const ch={surprised:'!',scared:'!',think:'?',sleep:'z',hug:'♥',dance:'♪'}[act];
+    p.icon.visible=!!ch;if(ch){p.icon.material.map=icon(ch);p.icon.position.y=6.6+Math.sin(t*6)*.15}
   });
-  const focusX = S.actors[0]?.[0].position.x || 0;
-  const focusZ = S.actors[0]?.[0].position.z || 0;
-  const cams = {
-    wide: [0, 9, 14, focusX, 2, focusZ],
-    close: [focusX * 0.3, 4.5, 6, focusX, 3, focusZ],
-    orbit: [Math.sin(t * 0.3) * 10, 6, Math.cos(t * 0.3) * 10 + 4, focusX, 2.5, focusZ],
-    follow: [focusX, 5, focusZ + 8, focusX, 2.5, focusZ],
-    top: [focusX, 16, focusZ + 1, focusX, 0, focusZ]
-  };
-  const c = cams[s.cam] || cams.wide;
-  cam.position.lerp(new THREE.Vector3(c[0], c[1], c[2]), 0.08);
-  cam.lookAt(c[3], c[4], c[5]);
+  S.props.forEach(([G,q])=>{const m=q.move||[0,0,0];G.position.set((q.x||0)+m[0]*k,m[1]*k,(q.z||0)+m[2]*k)});
+  S.drops?.children.forEach((d,i)=>d.position.y=(rand(i+1)*20-t*(s.weather==='rain'?18:3)%20+20)%20);
+  const who=S.actors.find(([,a])=>a.act==='talk')||S.actors[0],f=who?.[0].position||new THREE.Vector3(),e=k*k*(3-2*k),h=who?3.6*who[0].scale.y:3;
+  // [from x,y,z, to x,y,z, look x,y,z, lens]
+  const C=[[0,9,30, 0,7,23, 0,3,-4, 45], [f.x+2,5,f.z+12, f.x+.5,4.6,f.z+8, f.x,h,f.z, 34], [-15,6,17, -6,6,20, 0,3,-2, 42], [f.x+5,1.2,f.z+11, f.x+2,1.6,f.z+10, f.x,h,f.z, 48], [12,11,20, 5,9,21, 0,2,-3, 45], [f.x-7,5,f.z+10, f.x-3,4.5,f.z+11, f.x,h-.5,f.z, 38], [0,24,17, 0,17,21, 0,1,-3, 45]][s.angle%7];
+  const mix=i=>C[i]+(C[i+3]-C[i])*e;cam.position.set(mix(0),mix(1),mix(2));cam.fov=C[9]+(cam.aspect>1?-6:6);cam.updateProjectionMatrix();cam.lookAt(C[6],C[7],C[8]);
+  if(/boom|crash|bang|shook|roar/.test(s.line)){const q=Math.max(0,1-k*2.5);cam.position.x+=Math.sin(t*90)*q*.7;cam.position.y+=Math.cos(t*77)*q*.5}
 }
-
-window.__BSS_render = async function renderVideo(plan) {
-  const { bible, timed, buf } = plan;
-  const B = window.__BSS;
-  const say = B.say, setProgress = B.setProgress, setLoading = B.setLoading, showError = B.showError;
-  const bPlay = $('bPlay');
-  const [W, H] = { l: [1920, 1080], p: [1080, 1920], ps: [720, 1280] }[$('shape')?.value || 'ps'];
-  cv.width = W; cv.height = H;
-  gl.setSize(W, H, false);
-  cam.aspect = W / H;
-  cam.updateProjectionMatrix();
-
-  const ac = new AudioContext();
-  const src = ac.createBufferSource();
-  const dest = ac.createMediaStreamDestination();
-  src.buffer = buf;
-  src.connect(dest);
-  src.connect(ac.destination);
-
-  const stream = new MediaStream([...cv.captureStream(30).getTracks(), ...dest.stream.getTracks()]);
-  const type = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm']
-    .find(t => MediaRecorder.isTypeSupported(t));
-  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8_000_000 });
-  const chunks = [];
-  rec.ondataavailable = e => chunks.push(e.data);
-
-  let failed = false;
-  const hide = () => {
-    if (document.visibilityState === 'hidden' && rec.state === 'recording') { failed = true; rec.stop(); }
-  };
-  document.addEventListener('visibilitychange', hide);
-
-  rec.onstop = () => {
-    document.removeEventListener('visibilitychange', hide);
-    ac.close();
-    setLoading(bPlay, false, '▶️ Render video');
-    if (failed) return showError('Stopped because the tab was hidden. Render again with the tab visible.');
-    const a = $('dl');
-    if (a) {
-      a.href = URL.createObjectURL(new Blob(chunks, { type }));
-      a.download = 'block-story.' + (type.includes('mp4') ? 'mp4' : 'webm');
-      a.textContent = '⬇️ Download video';
-      a.classList.remove('hidden');
+// build + timing
+let plan;
+run('bBuild','Designing characters and props…',async()=>{
+  $('bPlay').disabled=true;const files=[...$('audio').files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})),text=$('script').value.trim();
+  if(!files.length||!text)throw Error(text?'Upload the voice audio first (step 3).':'Write a script first (step 2).');
+  const ac=new AudioContext(),bufs=[];for(const x of files)bufs.push(await ac.decodeAudioData(await x.arrayBuffer()));
+  const buf=ac.createBuffer(1,bufs.reduce((n,b)=>n+b.length,0),ac.sampleRate);let at=0;for(const b of bufs){buf.copyToChannel(b.getChannelData(0),0,at);at+=b.length}ac.close();
+  const lines=text.match(/[^.!?]+[.!?]+["”']?|[^.!?]+$/g).map(l=>l.trim()).filter(Boolean);
+  let {bible,shots}=saved?.text===text?saved:{};
+  if(!shots){bible=await ai('bible',text.slice(0,11000));shots=[];$('bar').hidden=false;
+    for(let i=0;i<lines.length;i+=12){
+      $('bar').value=i/lines.length;say(`Staging lines ${i+1} to ${Math.min(i+12,lines.length)} of ${lines.length}…`);
+      const d=await ai('shots',JSON.stringify({cast:Object.keys(bible.cast||{}),props:Object.keys(bible.props||{}),previous:shots.at(-1),lines:lines.slice(i,i+12).map((l,j)=>`${i+j}: ${l}`)}));
+      shots.push(...d.shots);
     }
-    say('Video ready! Download it below.', 'success');
-    setProgress(100);
+    $('bar').hidden=true;saved={text,bible,shots};}
+  showCast(bible,lines.length);
+  // estimate line ends by length, then snap each to the quietest nearby moment
+  const data=buf.getChannelData(0),sr=buf.sampleRate,total=lines.join('').length;
+  const loud=t=>{let v=0,a=Math.max(0,(t-.08)*sr|0);for(let i=a;i<a+.16*sr;i+=20)v+=Math.abs(data[i]||0);return v};
+  let chars=0,start=0;
+  const timed=lines.map((line,i)=>{
+    chars+=line.length;let end=buf.duration*chars/total;
+    if(i<lines.length-1){let best=end;for(let t=end-.8;t<end+.8;t+=.04)if(t>start+.3&&loud(t)<loud(best))best=t;end=best}
+    const o={line,start,end,shot:{...(shots.find(s=>s.i===i)||shots[i]||shots.at(-1)),angle:i,line:line.toLowerCase()}};start=end;return o;
+  });
+  plan={bible,timed,buf};$('bPlay').disabled=false;
+});
+$('bPlay').onclick=async()=>{
+  const {bible,timed,buf}=plan;const [W,H]={l:[1920,1080],p:[1080,1920],ps:[720,1280]}[$('shape').value];cv.width=W;cv.height=H;gl.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();
+  const ac=new AudioContext(),src=ac.createBufferSource(),dest=ac.createMediaStreamDestination();
+  src.buffer=buf;src.connect(dest);src.connect(ac.destination);
+  const stream=new MediaStream([...cv.captureStream(30).getTracks(),...dest.stream.getTracks()]);
+  const type=['video/mp4;codecs=avc1.42E028,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:16e6}),chunks=[];
+  let cur=-1,S,failed=false;say('Preparing scenes…');await sleep(.05);
+  const scenes=[];$('bar').hidden=false;$('bPlay').disabled=true;
+  for(const [i,l] of timed.entries()){scenes.push(build(l.shot,bible));gl.compile(scenes[i],cam);if(i%4===0){$('bar').value=i/timed.length;say(`Preparing scene ${i+1} of ${timed.length}…`);await sleep(0)}}
+  rec.ondataavailable=e=>chunks.push(e.data);
+  const hide=()=>{if(document.hidden){failed=true;rec.stop();src.stop()}};
+  document.addEventListener('visibilitychange',hide);
+  $('bStop').hidden=false;let cancelled=false;$('bStop').onclick=()=>{cancelled=true;rec.stop();src.stop()};
+  rec.onstop=()=>{$('bStop').hidden=true;$('bar').hidden=true;if(cancelled){document.removeEventListener('visibilitychange',hide);ac.close();$('bPlay').disabled=false;return say('Render cancelled.')}
+    document.removeEventListener('visibilitychange',hide);ac.close();$('bPlay').disabled=false;
+    if(failed)return say('Stopped because the tab was hidden. Render again.');
+    const a=$('dl');a.href=URL.createObjectURL(new Blob(chunks,{type}));a.download='story.'+(type.includes('mp4')?'mp4':'webm');a.textContent='Download video';say('Video ready.');
   };
-
-  const mf = $('music')?.files?.[0];
-  if (mf) {
-    const m = ac.createBufferSource();
-    const v = ac.createGain();
-    m.buffer = await ac.decodeAudioData(await mf.arrayBuffer());
-    m.loop = true;
-    v.gain.value = 0.12;
-    m.connect(v); v.connect(dest); v.connect(ac.destination);
-    m.start();
-  }
-
-  const boom_ = l => /boom|crash|bang/.test(l);
-  const sfx = (f1, f2, len, vol) => {
-    const o = ac.createOscillator(), v = ac.createGain(), n = ac.currentTime;
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(f1, n);
-    o.frequency.exponentialRampToValueAtTime(f2, n + len);
-    v.gain.setValueAtTime(vol, n);
-    v.gain.exponentialRampToValueAtTime(0.001, n + len);
-    o.connect(v); v.connect(dest); v.connect(ac.destination);
-    o.start(); o.stop(n + len);
-  };
-
-  say('Preparing scenes…', 'working');
-  setProgress(5);
-  const scenes = timed.map((L, i) => { setProgress(5 + (i / timed.length) * 15); return build(L.shot, bible); });
-
-  $('dl')?.classList.add('hidden');
-  say('Rendering in real time… Keep this tab visible!', 'working');
-  await ac.resume();
-  rec.start(1000);
-  const t0 = ac.currentTime;
-  src.start();
-  let cur = -1, S = null;
-
-  (function frame() {
-    if (rec.state !== 'recording') return;
-    const t = ac.currentTime - t0;
-    if (t >= buf.duration) return rec.stop();
-    let i = timed.findIndex(l => t < l.end);
-    if (i < 0) i = timed.length - 1;
-    const L = timed[i];
-    const k = (t - L.start) / (L.end - L.start || 1);
-    if (i !== cur) {
-      if (boom_(timed[i].shot.line)) sfx(90, 30, 0.8, 0.5);
-      else if (i % 3 === 0) sfx(300, 900, 0.18, 0.05);
-      S = scenes[i];
-      cur = i;
-    }
-    pose(S, L.shot, t, k);
-    gl.render(S, cam);
-    gctx.drawImage(gl.domElement, 0, 0);
-    const vg = gctx.createRadialGradient(cv.width / 2, cv.height / 2, cv.height * 0.3, cv.width / 2, cv.height / 2, cv.height * 0.75);
-    vg.addColorStop(0, '#0000'); vg.addColorStop(1, '#0007');
-    gctx.fillStyle = vg; gctx.fillRect(0, 0, cv.width, cv.height);
-    const age = t - L.start;
-    if (age < 0.18) {
-      const boom = /boom|crash|bang/.test(L.shot.line);
-      gctx.fillStyle = boom ? `rgba(255,255,255,${1 - age / 0.18})` : `rgba(0,0,0,${(1 - age / 0.18) * 0.55})`;
-      gctx.fillRect(0, 0, cv.width, cv.height);
-    }
-    const words = L.line.split(/\s+/);
-    let c = k * words.join('').length, w = 0;
-    while (w < words.length - 1 && (c -= words[w].length) > 0) w++;
-    const pop = 1 + Math.max(0, 0.15 - (t % 0.3)) * 0.3;
-    gctx.font = `900 ${Math.round((cv.width > 1000 ? 90 : 70) * pop)}px Inter, system-ui, sans-serif`;
-    gctx.lineJoin = 'round'; gctx.textAlign = 'center';
-    gctx.lineWidth = cv.width > 1000 ? 16 : 12;
-    gctx.strokeStyle = '#000'; gctx.fillStyle = '#fff';
-    gctx.strokeText(words[w], cv.width / 2, cv.height * 0.72, cv.width * 0.9);
-    gctx.fillText(words[w], cv.width / 2, cv.height * 0.72, cv.width * 0.9);
-    setProgress(20 + (t / buf.duration) * 75);
+  const mf=$('music').files[0];
+  if(mf){const m=ac.createBufferSource(),v=ac.createGain();m.buffer=await ac.decodeAudioData(await mf.arrayBuffer());m.loop=true;v.gain.value=.12;m.connect(v);v.connect(dest);v.connect(ac.destination);m.start()}
+  const boom_=l=>/boom|crash|bang/.test(l),sfx=(f1,f2,len,vol)=>{const o=ac.createOscillator(),v=ac.createGain(),n=ac.currentTime;o.type='triangle';o.frequency.setValueAtTime(f1,n);o.frequency.exponentialRampToValueAtTime(f2,n+len);v.gain.setValueAtTime(vol,n);v.gain.exponentialRampToValueAtTime(.001,n+len);o.connect(v);v.connect(dest);v.connect(ac.destination);o.start();o.stop(n+len)};
+  $('bPlay').disabled=true;say('Rendering in real time…');await ac.resume();rec.start(1000);const t0=ac.currentTime;src.start();
+  (function frame(){
+    if(rec.state!=='recording')return;
+    const t=ac.currentTime-t0;if(t>=buf.duration)return rec.stop();
+    let i=timed.findIndex(l=>t<l.end);if(i<0)i=timed.length-1;
+    const L=timed[i],k=(t-L.start)/(L.end-L.start||1);
+    if(i!==cur){if(boom_(timed[i].shot.line))sfx(90,30,.8,.5);else if(i%3===0)sfx(300,900,.18,.05);S?.traverse(o=>o.shadow?.dispose());S=scenes[i];cur=i}
+    pose(S,L.shot,t,k);gl.render(S,cam);g.drawImage(gl.domElement,0,0);
+    const vg=g.createRadialGradient(cv.width/2,cv.height/2,cv.height*.3,cv.width/2,cv.height/2,cv.height*.75);vg.addColorStop(0,'#0000');vg.addColorStop(1,'#0007');g.fillStyle=vg;g.fillRect(0,0,cv.width,cv.height);
+    const age=t-L.start,boom=/boom|crash|bang/.test(L.shot.line);
+    if(age<.18){g.fillStyle=boom?`rgba(255,255,255,${1-age/.18})`:`rgba(0,0,0,${(1-age/.18)*.6})`;g.fillRect(0,0,cv.width,cv.height)}
+    const words=L.line.split(/\s+/);let c=k*words.join('').length,w=0;while(w<words.length-1&&(c-=words[w].length)>0)w++;
+    const W=cv.width,H=cv.height,group=words.slice(w-w%3,w-w%3+3);let size=Math.round(Math.min(W,H)*.085);
+    g.font=`900 ${size}px system-ui`;const full=g.measureText(group.join(' ')).width;if(full>W*.9){size*=W*.9/full;g.font=`900 ${size}px system-ui`}
+    g.textAlign='left';g.lineJoin='round';g.lineWidth=size*.2;g.strokeStyle='#000';let px=(W-g.measureText(group.join(' ')).width)/2;
+    group.forEach((word,j)=>{g.fillStyle=j===w%3?'#ffe034':'#fff';g.strokeText(word,px,H*.73);g.fillText(word,px,H*.73);px+=g.measureText(word+' ').width});
+    $('bar').value=t/buf.duration;const left=Math.ceil(buf.duration-t);say(`Rendering ${Math.round(t/buf.duration*100)}%, ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')} left`);
     requestAnimationFrame(frame);
   })();
 };
-
-console.log('Block Story Studio 3D engine ready');
 </script>
-</body>
-</html>
